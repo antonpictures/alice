@@ -673,6 +673,7 @@ export function createWaveOrb(canvas: HTMLCanvasElement, { state = "idle" as Wav
   // The speaker's own look (colours, props): set from their character card.
   let look: CharacterLook | null = null;
   let faceRot = face ? 1 : 0;
+  let faceRotOn = face; // wave rotation: independent of whether the 2D face is painted
   let lipSyncOn = lipSync;
   let mouthSpansArr: MouthSpan[] = [];
   let mouthClockMs = 0;
@@ -793,7 +794,7 @@ export function createWaveOrb(canvas: HTMLCanvasElement, { state = "idle" as Wav
         cols[i] = cols[i]! + (rgb - cols[i]!) * 0.75;
       }
       // The quarter turn eases in with the face and back out without it.
-      const faceTarget = faceOn ? 1 : 0;
+      const faceTarget = faceRotOn ? 1 : 0;
       faceRot += (faceTarget - faceRot) * (1 - Math.exp(-dt / 0.35));
       if (Math.abs(faceTarget - faceRot) < 0.001) faceRot = faceTarget;
       // Behind a face, colours go rainbow: the state palette gives way entirely
@@ -882,6 +883,12 @@ export function createWaveOrb(canvas: HTMLCanvasElement, { state = "idle" as Wav
     setFace(on: boolean) {
       if (on === faceOn) return;
       faceOn = on;
+      o.dirty = true;
+      kick();
+    },
+    setFaceRot(on: boolean) {
+      if (on === faceRotOn) return;
+      faceRotOn = on;
       o.dirty = true;
       kick();
     },

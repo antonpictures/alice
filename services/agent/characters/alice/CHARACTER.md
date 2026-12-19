@@ -6,6 +6,7 @@ desk: Editor-in-chief
 voice: female, warm and easygoing, like her usual self
 ttsVoice: af_heart
 greeting: Reads the room like a front page.
+portrait: /portraits/alice-photo.jpg
 ---
 
 ## Who

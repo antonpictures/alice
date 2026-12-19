@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Alice's head</title>
+  <style>
+    :root { color-scheme: dark; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: radial-gradient(120% 90% at 50% 20%, #1d2740 0%, #0b0e15 55%, #050608 100%); }
+    canvas { display: block; }
+    .ui { position: fixed; left: 16px; bottom: 16px; display: flex; gap: 8px; align-items: center; font: 12px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #9aa4b8; }
+    button { font: inherit; color: #e8ecf4; background: #1a2233; border: 1px solid #2c3852; border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+    button:hover { background: #243049; }
+    button.on { background: #2c4a7c; border-color: #4a6ea8; }
+    .msg { position: fixed; inset: 0; display: grid; place-items: center; color: #9aa4b8; font: 14px -apple-system, sans-serif; }
+  </style>
+</head>
+<body>
+  <div id="msg" class="msg">Loading Alice…</div>
+  <div class="ui" id="ui" hidden>
+    <button id="mic">🎙 Talk (mic)</button>
+    <button id="demo">▶ Demo talk</button>
+    <button id="wire">Wireframe</button>
+  </div>
+  <script type="module">
+    import * as THREE from './three.module.min.js';
+
+    const msg = document.getElementById('msg');
+    const [meta, bin] = await Promise.all([
+      fetch('./alice-head.json').then((r) => r.json()),
+      fetch('./alice-head.bin').then((r) => r.arrayBuffer()),
+    ]);
+    const { vertexCount: V, triangleCount: T, morphNames } = meta;
+    const M = morphNames.length;
+
+    // The binary: float32 positions, uint32 indices, float32 morph deltas.
+    let offset = 0;
+    const take = (Ctor, length) => {
+      const arr = new Ctor(bin, offset, length);
+      offset += length * Ctor.BYTES_PER_ELEMENT;
+      return arr;
+    };
+    const positions = take(Float32Array, V * 3);
+    const indices = take(Uint32Array, T * 3);
+    const morphs = Array.from({ length: M }, () => take(Float32Array, V * 3));
+    // Normalize each morph so influence 1 is a visible 2 cm of movement.
+    for (const m of morphs) {
+      let max = 0;
+      for (const v of m) max = Math.max(max, Math.abs(v));
+      if (max > 0) { const k = 0.02 / max; for (let i = 0; i < m.length; i++) m[i] *= k; }
+    }
+
+    // ── Three.js scene ───────────────────────────────────────────────────────
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.01, 100);
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setIndex(new THREE.BufferAttribute(indices, 1));
+    geometry.morphAttributes.position = morphs.map((m) => new THREE.BufferAttribute(m, 3));
+    geometry.morphTargetsRelative = true;
+    geometry.computeVertexNormals();
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox;
+    const center = box.getCenter(new THREE.Vector3());
+    const size = box.getSize(new THREE.Vector3());
+    // Frame the head, not the whole bust: take the vertices in the top third
+    // and fit a sphere to them.
+    const pos = geometry.getAttribute('position');
+    const yCut = box.max.y - size.y * 0.32;
+    const head = new THREE.Box3();
+    for (let i = 0; i < pos.count; i++) {
+      if (pos.getY(i) >= yCut) head.expandByPoint(new THREE.Vector3(pos.getX(i), pos.getY(i), pos.getZ(i)));
+    }
+    const focus = head.getCenter(new THREE.Vector3()).sub(center);
+    const headRadius = head.getSize(new THREE.Vector3()).length() / 2;
+    const cameraDistance = headRadius / Math.tan((30 * Math.PI) / 360) * 1.15;
+
+    const material = new THREE.MeshStandardMaterial({ color: 0xd9a98e, roughness: 0.62, metalness: 0.0 });
+    const mesh = new THREE.Mesh(geometry, material);
+    const base = center.clone().multiplyScalar(-1);
+    mesh.position.copy(base);
+    mesh.rotation.order = 'YXZ';
+    scene.add(mesh);
+
+    camera.position.set(0, focus.y, cameraDistance);
+    camera.lookAt(focus);
+
+    scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x2a2036, 1.1));
+    const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(2, 3, 4); scene.add(key);
+    const fill = new THREE.DirectionalLight(0x8fa8ff, 0.7); fill.position.set(-3, 0.5, -2); scene.add(fill);
+    const rim = new THREE.DirectionalLight(0xffd9b0, 0.9); rim.position.set(0, -1, -3); scene.add(rim);
+
+    // ── Mouse tracking + idle breathing ─────────────────────────────────────
+    const target = { yaw: 0, pitch: 0 };
+    addEventListener('pointermove', (e) => {
+      target.yaw = ((e.clientX / innerWidth) - 0.5) * 0.9;
+      target.pitch = ((e.clientY / innerHeight) - 0.5) * 0.55;
+    });
+
+    // ── Talking: morph targets driven by the mic (or a canned demo) ─────────
+    const influences = mesh.morphTargetInfluences;
+    const [OPEN, WIDE, SPREAD, CLOSE] = morphNames.map((n) => ['mouthOpen', 'mouthWide', 'mouthSpread', 'mouthClose'].indexOf(n));
+
+    let analyser = null, data = null, micOn = false, demoUntil = 0, demoOn = false;
+    const micBtn = document.getElementById('mic');
+    const demoBtn = document.getElementById('demo');
+    micBtn.addEventListener('click', async () => {
+      if (micOn) { micOn = false; micBtn.classList.remove('on'); return; }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const ctx = new AudioContext();
+        const src = ctx.createMediaStreamSource(stream);
+        analyser = ctx.createAnalyser(); analyser.fftSize = 1024;
+        data = new Uint8Array(analyser.fftSize);
+        src.connect(analyser);
+        micOn = true; micBtn.classList.add('on');
+      } catch {
+        micBtn.textContent = 'Mic blocked';
+        setTimeout(() => { micBtn.textContent = '🎙 Talk (mic)'; }, 1500);
+      }
+    });
+    demoBtn.addEventListener('click', () => {
+      demoOn = !demoOn; demoUntil = performance.now() + 4000;
+      demoBtn.classList.toggle('on', demoOn);
+    });
+    let rms = 0;
+    // ?morph=0..1 holds the mouth open at a fixed level (for a clean look).
+    const forced = new URLSearchParams(location.search).get('morph');
+
+    document.getElementById('wire').addEventListener('click', (e) => {
+      material.wireframe = !material.wireframe;
+      e.currentTarget.classList.toggle('on', material.wireframe);
+    });
+
+    const clock = new THREE.Clock();
+    renderer.setAnimationLoop(() => {
+      const t = clock.getElapsedTime();
+      const now = performance.now();
+
+      // Smooth mouse follow, plus idle breathing.
+      mesh.rotation.y += (target.yaw - mesh.rotation.y) * 0.06;
+      mesh.rotation.x += (target.pitch - mesh.rotation.x) * 0.06;
+      mesh.rotation.z = Math.sin(t * 0.6) * 0.012;
+      mesh.position.y = base.y + Math.sin(t * 1.4) * headRadius * 0.006;
+
+      // Mouth movement.
+      let level = 0;
+      if (forced !== null) {
+        influences[OPEN] = Number(forced);
+        influences[WIDE] = 0; influences[SPREAD] = 0; influences[CLOSE] = 0;
+        renderer.render(scene, camera);
+        return;
+      }
+      if (micOn && analyser) {
+        analyser.getByteTimeDomainData(data);
+        let sum = 0;
+        for (const v of data) { const d = (v - 128) / 128; sum += d * d; }
+        level = Math.sqrt(sum / data.length) * 6;
+      } else if (demoOn) {
+        if (now > demoUntil) { demoOn = false; demoBtn.classList.remove('on'); }
+        level = Math.max(0, Math.sin(t * 9) * 0.5 + Math.sin(t * 23 + 1) * 0.3 + 0.35) * 0.8;
+      }
+      rms += (Math.min(level, 1) - rms) * 0.35;
+      const chatter = 0.5 + 0.5 * Math.sin(t * 17);
+      influences[OPEN] = rms * 1.2;
+      influences[WIDE] = rms * 0.6 * chatter;
+      influences[SPREAD] = rms * 0.5 * (1 - chatter);
+      influences[CLOSE] = Math.max(0, 0.3 - rms) * 0.15;
+
+      renderer.render(scene, camera);
+    });
+
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    msg.remove();
+    document.getElementById('ui').hidden = false;
+  </script>
+</body>
+</html>

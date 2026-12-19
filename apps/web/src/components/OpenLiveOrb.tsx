@@ -1,14 +1,21 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createWaveOrb, micGate, ORB_OVAL, voiceBands, WAVE_ORB_RADIUS, type WaveOrb, type WaveOrbMood, type WaveOrbState } from "@/lib/waveOrb";
 import { ORB_FACE_MIN_SIZE } from "@/lib/orbFace";
 import { keyPortrait } from "@/lib/portraitFrames";
+import { AliceHead } from "@/components/live/AliceHead";
 import type { MouthSpan } from "@companion/shared/speech/mouth";
 
-/** How opaque a thinking GIF is over the glass: 0.85 leaves it 15%
- *  transparent, so the orb's colours faintly read through the face. */
-const THINKING_ALPHA = 0.85;
+// The fitted 3D head is ON: mouth moves with her words, expressions track the
+// call's state. Flip to false to show Alice's plain portrait photo instead.
+const ALICE_3D_HEAD = true;
+
+/** How opaque a thinking GIF is over the glass: fully, so the face reads as the
+ *  character and nothing of the orb shows through it. */
+const THINKING_ALPHA = 1;
+/** The thinking GIF rides 12% larger than the face oval it covers. */
+const THINKING_ZOOM = 1.12;
 
 // The Imperial Daily mark: a glass orb with a spectral wave inside (lib/waveOrb). ONE
 // component everywhere: the live in-call and Flow orbs, the live home mark
@@ -42,13 +49,20 @@ export function OpenLiveOrb({ phase = "mark", mood = null, getLevels, getBands, 
   const audio = useRef({ getLevels, getBands });
   audio.current = { getLevels, getBands };
   const animated = !!getLevels || pulse;
+  // The 3D head's own failure switch: a missing pack or dead WebGL falls back
+  // to the portrait, never an empty oval.
+  const [headFailed, setHeadFailed] = useState(false);
   // A face needs room to read; small marks and strip icons stay plain glass.
   const showFace = face ?? size >= ORB_FACE_MIN_SIZE;
+  // Alice's face is the fitted 3D head on the call-sized orb; every other
+  // character, and every small orb, keeps the drawn face.
+  const aliceHead = ALICE_3D_HEAD && character === "alice" && showFace && !paused && size >= 96 && !headFailed;
+  const drawnFace = showFace && !aliceHead;
   const listening = phase === "listening" || phase === "dictateListening";
   const voice = listening || phase === "speaking";
 
   useEffect(() => {
-    const o = createWaveOrb(canvas.current!, { state: phase, still: !animated, face: showFace });
+    const o = createWaveOrb(canvas.current!, { state: phase, still: !animated, face: drawnFace });
     orb.current = o;
     return () => { o.destroy(); orb.current = null; };
     // The live phase is applied by the effect below; recreating on it would restart the wave.
@@ -58,7 +72,8 @@ export function OpenLiveOrb({ phase = "mark", mood = null, getLevels, getBands, 
   useEffect(() => { orb.current?.setState(phase); }, [phase]);
   useEffect(() => { orb.current?.setMood(mood); }, [mood]);
   useEffect(() => { orb.current?.setCharacter(character ?? null); }, [character]);
-  useEffect(() => { orb.current?.setFace(showFace); }, [showFace]);
+  useEffect(() => { orb.current?.setFaceRot(true); }, []); // Alice's 3D head keeps the vertical wave even without the 2D face
+  useEffect(() => { orb.current?.setFace(drawnFace); }, [drawnFace]);
   useEffect(() => { orb.current?.setMouth(mouthSpans ?? []); }, [mouthSpans]);
   useEffect(() => { orb.current?.setMouthClock(mouthStart ?? 0); }, [mouthStart]);
   useEffect(() => { orb.current?.setLipSync(!!lipSync); }, [lipSync]);
@@ -69,6 +84,8 @@ export function OpenLiveOrb({ phase = "mark", mood = null, getLevels, getBands, 
   // its animated eyes and mouth with no code change. A missing mask is
   // silence, not an error — probed once per portrait, never retried.
   useEffect(() => {
+    // The 3D head is her face now: the photo would double it.
+    if (aliceHead) { orb.current?.setPortrait(null); return; }
     if (!portrait && !portraits?.length) { orb.current?.setPortrait(null); return; }
     let live = true;
     // The smile ladder, when the character has one: load every frame, key the
@@ -111,7 +128,7 @@ export function OpenLiveOrb({ phase = "mark", mood = null, getLevels, getBands, 
       mask.src = `${maskUrl}${maskUrl.includes("?") ? "&" : "?"}v=3`;
     });
     return () => { live = false; };
-  }, [portrait, portraits]);
+  }, [portrait, portraits, aliceHead]);
   useEffect(() => { orb.current?.hold(paused); }, [paused, animated]);
 
   useEffect(() => {
@@ -145,10 +162,18 @@ export function OpenLiveOrb({ phase = "mark", mood = null, getLevels, getBands, 
     <span className="relative inline-block shrink-0 align-middle" style={{ width: size, height: size, pointerEvents: "none" }}>
       <canvas ref={canvas} aria-hidden
         style={{ display: "block", width: box, height: box, margin: (size - box) / 2, pointerEvents: "none" }} />
+      {aliceHead && (
+        // Her face oval, the same box the thinking GIF uses: the fitted head
+        // looks out of the glass, mouths her words and wears the call's mood.
+        <span aria-hidden className="absolute left-1/2 top-1/2 overflow-hidden"
+          style={{ width: size / ORB_OVAL, height: size, borderRadius: "50%", transform: "translate(-50%, -50%)" }}>
+          <AliceHead size={size} phase={phase} mood={mood} getLevels={getLevels} mouthSpans={mouthSpans} mouthStart={mouthStart} lipSync={lipSync} paused={paused} onFail={() => setHeadFailed(true)} />
+        </span>
+      )}
       {showThinking && (
         <img src={thinkingPortrait} alt="" aria-hidden draggable={false}
           className="animate-fade-in pointer-events-none absolute left-1/2 top-1/2 rounded-full object-cover"
-          style={{ width: size / ORB_OVAL, height: size, transform: "translate(-50%, -50%)", opacity: THINKING_ALPHA }} />
+          style={{ width: (size / ORB_OVAL) * THINKING_ZOOM, height: size * THINKING_ZOOM, transform: "translate(-50%, -50%)", opacity: THINKING_ALPHA }} />
       )}
     </span>
   );
