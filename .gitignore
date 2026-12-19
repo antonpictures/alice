@@ -37,3 +37,10 @@ native/*/target/
 
 # alice-say addon is built universal at packaging time (scripts/build.cjs); never commit a single-arch slice
 native/alice-say/*.node
+
+# ol-tts addon is built at packaging time too; never commit a single-arch slice
+native/ol-tts/*.node
+
+# scratch extraction/analysis leftovers (frames unpacked from GIFs, python caches)
+scratch/gif-check/
+scratch/__pycache__/

@@ -84,6 +84,9 @@ its own gets an automatic one.
   your cloned voice) starts speaking while the reply is still being written.
 - **Remembers.** History and memory live in your own store, not a vendor's.
 - **Uses tools.** Web search, files, shell, skills, computer use.
+- **Has a face.** Her face in the orb is a fitted 3D head: it mouths her words
+  as she speaks, blinks, wears the call's mood, and looks at you
+  (`/alice-head` preview; fitted from `tools/alice-head`).
 - **Writes code.** Persistent allowlisted shell, fuzzy edit ladder,
   read-before-edit guard, completeness tripwire — and she proves it works
   before claiming done.
@@ -107,6 +110,15 @@ download, delete.
 Everything outside "your AI" runs locally: voice, vision preprocessing,
 memory, tools. Keys are encrypted in `~/.openlive`; only what you send to your
 chosen model leaves the machine. See [docs/PRIVACY.md](docs/PRIVACY.md).
+
+## Bots
+
+A bot is a saved teammate: a character with a job, a working folder, a brain
+and a way to be reached. It runs by hand, on a schedule (once, every N
+minutes, daily, weekdays) or by webhook; every run is an ordinary conversation
+that lands in History, with its own git worktree when it is a coding bot.
+Approval can be automatic or ask-first, and each bot keeps a dated memory of
+what it did. See [docs/BOTS.md](docs/BOTS.md).
 
 ## How it is built
 
@@ -169,8 +181,8 @@ apps/web         Next.js UI, on-device voice engine, /api routes
 services/agent   Hono + ws: /live socket, ACP driver, voice cloning, provider turns
 packages/        shared contracts, harness adapters, db store
 native/          the Rust organs
-tools/           evals behind the root scripts
-docs/            ARCHITECTURE, CHAT, DESIGN, PRIVACY, TELEMETRY, RUST_PORT
+tools/           evals behind the root scripts; alice-head fits her 3D face
+docs/            ARCHITECTURE, BOTS, CHAT, DESIGN, PRIVACY, TELEMETRY, RUST_PORT
 ```
 
 Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
