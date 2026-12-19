@@ -104,7 +104,7 @@ export function AliceHead({
       if (disposed) return;
       const track: HeadTrack | null = trackJson && Array.isArray(trackJson.frames) && trackJson.frames.length > 1
         && trackJson.fps > 0 && trackJson.duration > 0 ? (trackJson as HeadTrack) : null;
-      const { vertexCount: V, triangleCount: T, morphNames, hasColors, hasUV } = meta as { vertexCount: number; triangleCount: number; morphNames: string[]; hasColors?: boolean; hasUV?: boolean };
+      const { vertexCount: V, triangleCount: T, morphNames, hasColors, hasUV, hasOpenUV } = meta as { vertexCount: number; triangleCount: number; morphNames: string[]; hasColors?: boolean; hasUV?: boolean; hasOpenUV?: boolean };
       // The binary: float32 positions, uint32 indices, float32 morph deltas, colours.
       let offset = 0;
       const take = (Ctor: typeof Float32Array | typeof Uint32Array, length: number) => {
@@ -117,8 +117,14 @@ export function AliceHead({
       const morphs = Array.from({ length: morphNames.length }, () => take(Float32Array, V * 3) as Float32Array);
       const colors = hasColors ? take(Float32Array, V * 3) as Float32Array : null;
       const photoUV = hasUV ? take(Float32Array, V * 2) as Float32Array : null;
+      // The open-mouth photo's own UVs, for its texture swap while she talks.
+      const openUV = hasOpenUV ? take(Float32Array, V * 2) as Float32Array : null;
       // Influence 1 is a visible 2 cm of movement (the raw PCA deltas are tiny).
-      for (const m of morphs) {
+      // mouthOpen is kept raw: its delta is the real fitted open-mouth pose, so
+      // influence 1 means fully open just like the photo.
+      for (let mi = 0; mi < morphs.length; mi++) {
+        if (morphNames[mi] === "mouthOpen") continue;
+        const m = morphs[mi]!;
         let max = 0;
         for (const v of m) max = Math.max(max, Math.abs(v));
         if (max > 0) { const k = 0.02 / max; for (let i = 0; i < m.length; i++) m[i] = (m[i] ?? 0) * k; }
@@ -137,6 +143,7 @@ export function AliceHead({
       // The photo texture uses its own UVs; vertex colours stay as the tint and
       // the fallback for pixels that land outside the photo.
       if (photoUV) geometry.setAttribute("uv", new THREE.BufferAttribute(photoUV, 2));
+      if (openUV) geometry.setAttribute("aUvOpen", new THREE.BufferAttribute(openUV, 2));
       if (colors) geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
       geometry.setIndex(new THREE.BufferAttribute(indices, 1));
       geometry.morphAttributes.position = morphs.map((m) => new THREE.BufferAttribute(m, 3));
@@ -183,17 +190,36 @@ export function AliceHead({
       const headUniforms = {
         uHeadRot: { value: new THREE.Matrix3() },
         uHeadPivot: { value: pivot },
+        // The open-mouth photo's texture and how far it is blended in.
+        uOpenMap: { value: null as THREE.Texture | null },
+        uMouthOpen: { value: 0 },
       };
-      const decorate = (mat: THREE.MeshStandardMaterial) => {
+      const decorate = (mat: THREE.MeshStandardMaterial, withOpen = false) => {
         mat.onBeforeCompile = (shader) => {
           shader.uniforms.uHeadRot = headUniforms.uHeadRot;
           shader.uniforms.uHeadPivot = headUniforms.uHeadPivot;
-          shader.vertexShader = shader.vertexShader
+          let vs = shader.vertexShader
             .replace("#include <common>", "#include <common>\nattribute float aHeadWeight;\nuniform mat3 uHeadRot;\nuniform vec3 uHeadPivot;")
             .replace("#include <morphnormal_vertex>", "#include <morphnormal_vertex>\nobjectNormal = normalize(mix(objectNormal, uHeadRot * objectNormal, aHeadWeight));")
             .replace("#include <morphtarget_vertex>", "#include <morphtarget_vertex>\nvec3 hRel = transformed - uHeadPivot;\ntransformed = uHeadPivot + mix(hRel, uHeadRot * hRel, aHeadWeight);");
+          let fs = shader.fragmentShader;
+          if (withOpen) {
+            // Cross-fade the closed portrait's texture to the open-mouth
+            // photo's while the mouth morph opens, so the lips, teeth and
+            // chin read as her real open expression instead of stretched skin.
+            shader.uniforms.uOpenMap = headUniforms.uOpenMap;
+            shader.uniforms.uMouthOpen = headUniforms.uMouthOpen;
+            vs = vs
+              .replace("#include <common>", "#include <common>\nattribute vec2 aUvOpen;\nvarying vec2 vOpenUv;")
+              .replace("#include <beginnormal_vertex>", "vOpenUv = aUvOpen;\n#include <beginnormal_vertex>");
+            fs = fs
+              .replace("#include <common>", "#include <common>\nuniform sampler2D uOpenMap;\nuniform float uMouthOpen;\nvarying vec2 vOpenUv;")
+              .replace("#include <map_fragment>", "#include <map_fragment>\nif ( uMouthOpen > 0.001 ) { diffuseColor.rgb = mix( diffuseColor.rgb, texture2D( uOpenMap, vOpenUv ).rgb, clamp( uMouthOpen, 0.0, 1.0 ) ); }");
+          }
+          shader.vertexShader = vs;
+          shader.fragmentShader = fs;
         };
-        mat.customProgramCacheKey = () => "alice-head-neck";
+        mat.customProgramCacheKey = () => (withOpen ? "alice-head-neck-open" : "alice-head-neck");
         return mat;
       };
 
@@ -217,7 +243,7 @@ export function AliceHead({
 
       // The actual photo as a texture: load the jpg, then build the material
       // once it's ready (the vertex-colour material renders first otherwise).
-      const buildMaterial = (texture: THREE.Texture | null) => {
+      const buildMaterial = (texture: THREE.Texture | null, withOpen = false) => {
         // The photo already carries the colour detail; multiplying by vertex
         // colours (sampled from that same photo twice darkens the face.
         material = decorate(new THREE.MeshStandardMaterial({
@@ -226,17 +252,26 @@ export function AliceHead({
           vertexColors: !texture && !!colors,
           roughness: 0.62,
           metalness: 0,
-        }));
+        }), withOpen);
         mesh.material = material;
       };
       // The lady's portrait is the head's texture: her own face on the fitted
       // mesh, so the orb shows HER, not a mannequin.
       const PHOTO_TEXTURE = true;
       if (PHOTO_TEXTURE && photoUV) {
-        new THREE.TextureLoader().load(`${DATA}/alice-photo.jpg`, (tex) => {
+        const loader = new THREE.TextureLoader();
+        loader.load(`${DATA}/alice-photo.jpg`, (tex) => {
           if (disposed) { tex.dispose(); return; }
           tex.colorSpace = THREE.SRGBColorSpace;
-          buildMaterial(tex);
+          if (!openUV) { buildMaterial(tex); return; }
+          // The open-mouth frame, used only while the fitted mouthOpen morph
+          // opens: her real lips and teeth there instead of a stretched smile.
+          loader.load(`${DATA}/alice-photo-open.jpg`, (openTex) => {
+            if (disposed) { openTex.dispose(); return; }
+            openTex.colorSpace = THREE.SRGBColorSpace;
+            headUniforms.uOpenMap.value = openTex;
+            buildMaterial(tex, true);
+          }, undefined, () => buildMaterial(tex));
         }, undefined, () => { /* keep the vertex-colour look */ });
       }
 
@@ -332,7 +367,12 @@ export function AliceHead({
         cur.browsUp = ease(cur.browsUp, browsUp);
         cur.browDown = ease(cur.browDown, browDown);
         cur.blink = blink;
-        set(MOUTH_OPEN, cur.open * 0.7);
+        set(MOUTH_OPEN, cur.open);
+        // The texture follows the same opening: closed photo at rest, the
+        // open-mouth photo's lips and teeth as the mouth opens. It leads the
+        // geometry slightly so the two lip sets don't double-expose mid-open.
+        const tx = Math.max(0, Math.min(1, (cur.open - 0.05) / 0.35));
+        headUniforms.uMouthOpen.value = tx * tx * (3 - 2 * tx);
         set(MOUTH_WIDE, cur.wide * 0.4);
         set(MOUTH_SPREAD, cur.spread);
         set(SMILE, cur.smile);
