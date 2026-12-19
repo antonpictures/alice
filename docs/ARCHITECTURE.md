@@ -1067,7 +1067,10 @@ An MCP server the user adds once, offered to every brain in both modes.
 - **Settings** (`apps/web/src/components/settings/ConnectorsSettings.tsx`, the
   Connectors subtab of Capabilities, pure logic in `lib/connectors.ts`). Exa web
   search is pinned on top as a built-in row whose switch is the Web research
-  group's. The agent pushes nothing, so the page refetches
+  group's. Add offers ready-made presets (Tavily, Parallel, Firecrawl, Linkup,
+  Perplexity, You.com, Jina Reader, String, Brave Search; `lib/connectorPresets.ts`)
+  where a pasted key goes into an encrypted header or env variable, never the URL,
+  and keeps the URL/JSON custom form for every other server. The agent pushes nothing, so the page refetches
   on focus, every 2 s while a connector is connecting, and on a backoff (2 s, then
   5 s, then 10 s, for at most five minutes) while a sign-in is open in the
   browser. Secret values are write-only: an edit shows a saved one as set and

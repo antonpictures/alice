@@ -1,5 +1,7 @@
+import { homedir } from "node:os";
+import path from "node:path";
 import { NextResponse } from "next/server";
-import { listChats, chatMessageCounts, deleteChatsBefore, getSetting } from "@companion/db";
+import { listChats, chatMessageCounts, deleteChatsBefore, getSetting, backfillEmptyChatFolders } from "@companion/db";
 import { sessionOwner } from "@/lib/sessionOwner";
 import { historyKeep, KEEP_MS } from "@companion/flow-store";
 import { AGENT_LIST, type HistoryChat, type HistoryWorkspace } from "@companion/shared";
@@ -27,6 +29,10 @@ export async function GET(req: Request) {
   const { id: owner, kind } = sessionOwner(req);
   const keep = historyKeep(getSetting("chatHistory"));
   if (keep !== "forever") await deleteChatsBefore(new Date(Date.now() - KEEP_MS[keep]).toISOString(), openOf(req), owner);
+  // Folderless conversations get the default working folder so History shows a
+  // real folder (and the agent can start in it) instead of "No folder".
+  const defaultFolder = (getSetting("workspaceRoot")?.trim() || path.join(homedir(), "Documents", "Alice"));
+  backfillEmptyChatFolders(defaultFolder, owner);
   const byCwd = new Map<string, HistoryWorkspace>();
   const add = (cwd: string, c: HistoryChat) => {
     const ws = byCwd.get(cwd) ?? { cwd, chats: [] };
@@ -42,7 +48,7 @@ export async function GET(req: Request) {
     if (isHidden(c.agentId ?? null)) continue;
     // Carry the agent's own session id so this Imperial Daily chat dedups against its
     // on-disk agent session (below) — and so the UI can "continue in the CLI".
-    add(c.cwd ?? "", { id: c.id, title: c.title || "Conversation", updatedAt: c.updatedAt ?? c.createdAt, createdAt: c.createdAt, agentId: c.agentId ?? null, source: "openlive", resumeSessionId: c.agentSessionId });
+    add(c.cwd || defaultFolder, { id: c.id, title: c.title || "Conversation", updatedAt: c.updatedAt ?? c.createdAt, createdAt: c.createdAt, agentId: c.agentId ?? null, source: "openlive", resumeSessionId: c.agentSessionId, ...(c.models?.length && { models: c.models }) });
   }
 
   // Each agent's own external sessions: from disk, overlaid with the agent's own

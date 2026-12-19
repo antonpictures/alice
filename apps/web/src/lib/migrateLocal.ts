@@ -21,7 +21,7 @@ type Read = (raw: string, key: string) => [group: string, field: string, value: 
 const EXACT: Record<string, Read> = {
   "openlive-mode": (v) => (MODES.includes(v) ? ["ui", "mode", v] : null),
   "openlive-capabilities-tab": (v) => ((CAPABILITY_TABS as readonly string[]).includes(v) ? ["ui", "capabilitiesTab", v] : null),
-  "ol-sessions-filter": (v) => (v === "openlive" || v === "all" ? ["ui", "sessionsFilter", v] : null),
+  "ol-sessions-filter": () => null, // the filter is gone: Recents always shows both halves
   "ol-transcript-open": (v) => ["ui", "transcriptOpen", v !== "0"],
   "ol-transcript-w": (v) => { const n = Number(v); return n >= 280 && n <= 640 ? ["ui", "transcriptWidth", n] : null; },
   "openlive-pipeline-v1": (v) => { const p = json(v); return isObj(p) ? ["voice", "pipeline", p] : null; },

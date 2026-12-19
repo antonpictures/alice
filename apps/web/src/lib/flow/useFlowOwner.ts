@@ -280,7 +280,7 @@ export function useFlowOwner(): void {
       try {
         const r = await fetch("/api/settings", {
           method: "PUT", headers: { "content-type": "application/json" },
-          body: JSON.stringify(defaultBrainSettings({ kind: "acp", agentId: agentRead.id, agentModel: "", agentEffort: "" })),
+          body: JSON.stringify(defaultBrainSettings({ kind: "acp", agentId: agentRead.id, agentModel: "", agentEffort: "", providerId: "", model: "", effort: "" })),
         });
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         api.settingsChanged?.();

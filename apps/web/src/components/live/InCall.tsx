@@ -210,7 +210,6 @@ export function InCall(props: InCallProps) {
   // In-call keyboard shortcuts (Enter already belongs to hold-commit).
   // Skipped while Settings, a prompt or any modal is up, when typing or choosing
   // in a field, and when a modifier is involved, except ⌘E (end).
-  const toggleHistory = useUi((s) => s.toggleHistory);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
@@ -224,7 +223,6 @@ export function InCall(props: InCallProps) {
         case "b": case "B": if (BACKGROUND_BLUR_ENABLED) toggleBlur(); else return; break;
         case "s": case "S": void toggleScreen(); break;
         case "t": case "T": setPanelOpen((v) => !v); break;
-        case "h": case "H": toggleHistory(); break;
         case "f": case "F": toggleFiles(); break;
         default: return;
       }
@@ -234,7 +232,7 @@ export function InCall(props: InCallProps) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [toggleMute, toggleCamera, toggleScreen, toggleBlur, toggleHistory]);
+  }, [toggleMute, toggleCamera, toggleScreen, toggleBlur]);
 
   // One dock, two homes: the desktop instance lives in the stage, the phone
   // instance under the composer. Same controls, one call.

@@ -43,7 +43,7 @@ export function headline(data: FlowSessionDetail | undefined): string {
   const given = str(data?.header?.title).trim();
   if (given) return given;
   const said = (data?.entries ?? []).find((e) => e.type === "message" && e.role === "user" && str(e.text).trim());
-  return str(said?.text).trim() || "Flow session";
+  return str(said?.text).trim() || "Computer Use session";
 }
 
 type Ctx = { tools: FlowTimeline["tools"]; sessionId: string; onZoom: (url: string) => void };

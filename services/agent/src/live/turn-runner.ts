@@ -549,8 +549,22 @@ export class LiveTurnRunner {
    *  effort: if it fails the first turn just pays the normal cold price. `lang` is
    *  the language the client connected in, so a non-English first turn hits too. */
   async warm(signal: AbortSignal, lang?: LanguageCode): Promise<void> {
-    let resolved;
-    try { resolved = resolveLive(); } catch { return; }
+    // A bound coding agent warms itself: this brain is not the one answering.
+    if (this.boundAgentId) return;
+    // Warm the brain this call will really use, never the Settings default: a
+    // call line with its own provider must not load another model's weights
+    // (the 29 GB local default was loaded on every call boot by exactly this).
+    let resolved: ResolvedLive | null = this.modelOverride ?? null;
+    if (!resolved) {
+      const line = this.lineId ? lineById(callLines(), this.lineId) : null;
+      const brain = !line ? null
+        : line.provider && line.model ? resolveLiveFor(line.provider, line.model)
+        : isHostedProfile() ? hostedBrainFor(line.operator) : null;
+      if (brain && liveReady(brain)) resolved = brain;
+    }
+    if (!resolved) {
+      try { resolved = resolveLive(); } catch { return; }
+    }
     const { provider, model, apiKey } = resolved;
     if (!model || (!apiKey && !provider.keyless)) return;
     const toolDefs = toolSpecs(this.tools.list);
@@ -806,15 +820,18 @@ export class LiveTurnRunner {
     // character on it is served by the same provider, and only the operator
     // (the line's lead) differs in name. On the website the line decides; a
     // CLI-agent line carries no provider, so the bound agent stays the brain.
-    if (isHostedProfile() && !this.modelOverride) {
-      const line = lineById(callLines(), this.lineId ?? defaultLineId());
-      // A CLI-agent line has no provider of its own on the website (its CLI
-      // cannot bind there): give its operator a hosted brain so SpaceX Free,
-      // Carlton, Codex and The Octocat Free actually answer instead of falling
+    if (!this.modelOverride) {
+      // The call's line, set by the session at boot and on every switch: a
+      // provider line is this call's own inference, on the desktop too, so
+      // calling someone never rewrites the default in Settings. A CLI-agent
+      // line has no provider of its own on the website (its CLI cannot bind
+      // there): give its operator a hosted brain so SpaceX Free, Carlton,
+      // Codex and The Octocat Free actually answer instead of falling
       // through to a generic default that can return empty text.
-      const brain = line.provider && line.model
-        ? resolveLiveFor(line.provider, line.model)
-        : hostedBrainFor(line.operator);
+      const line = this.lineId ? lineById(callLines(), this.lineId) : null;
+      const brain = !line ? null
+        : line.provider && line.model ? resolveLiveFor(line.provider, line.model)
+        : isHostedProfile() ? hostedBrainFor(line.operator) : null;
       if (brain && liveReady(brain)) {
         live = brain;
         ({ provider, model, apiKey, effort, reasoningOff } = live);

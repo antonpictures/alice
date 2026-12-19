@@ -97,8 +97,11 @@ export function useAnswerLine(brain: FlowBrain | null) {
  *  `agents: false` leaves the agent choice out where only the model is being set
  *  (Chat's default), unless an agent is the one answering: then it stays, so the
  *  screen never hides who does. */
-export function WhoAnswers({ id, label, value, onPick, agents: showAgents = true }: {
+export function WhoAnswers({ id, label, value, onPick, agents: showAgents = true, modelLine }: {
   id: string; label: string; value: FlowBrain | null; onPick: (pick: Partial<FlowBrain>) => void; agents?: boolean;
+  /** A surface with its own API-mode pick (Computer Use): shows this in the
+   *  Model row and calls `onChange` instead of opening Chat's model settings. */
+  modelLine?: { providerId: string; providerName: string; model: string; baseURL?: string; keyless: boolean; usable: boolean; onChange: () => void };
 }) {
   const agents = useQuery({ queryKey: ["agents"], queryFn: api.agents });
   const choice = useApiModeChoice();
@@ -122,16 +125,21 @@ export function WhoAnswers({ id, label, value, onPick, agents: showAgents = true
   return (
     <div role="radiogroup" aria-label={label} className="flex flex-col divide-y divide-border rounded-lg bg-card px-4 shadow-card">
       <Choice name={name} checked={value?.kind === "api"} onChoose={() => onPick({ kind: "api" })} title={API_KEY}
-        status={choice.loading ? null : <StatusDot tone={choice.usable ? "success" : "arc"}>{choice.usable ? "Ready" : "No key yet"}</StatusDot>}>
+        status={modelLine
+          ? <StatusDot tone={modelLine.usable ? "success" : "arc"}>{modelLine.usable ? "Ready" : "No key yet"}</StatusDot>
+          : choice.loading ? null : <StatusDot tone={choice.usable ? "success" : "arc"}>{choice.usable ? "Ready" : "No key yet"}</StatusDot>}>
         <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="min-w-0 break-words">{choice.loading ? "…" : choice.usable ? `${choice.providerName} · ${choice.model}` : choice.providerName}</span>
-          <button type="button" onClick={() => openSettingsTab("models", { anchor: "set-models-provider" })} className={cn("shrink-0 text-label", linkClass)}>
+          <span className="min-w-0 break-words">
+            {modelLine ? (modelLine.model ? `${modelLine.providerName} · ${modelLine.model}` : modelLine.providerName)
+              : choice.loading ? "…" : choice.usable ? `${choice.providerName} · ${choice.model}` : choice.providerName}
+          </span>
+          <button type="button" onClick={() => modelLine ? modelLine.onChange() : openSettingsTab("models", { anchor: "set-models-provider" })} className={cn("shrink-0 text-label", linkClass)}>
             Change &rsaquo;
           </button>
         </span>
-        {!choice.loading && (
-          <InferenceLineFacts className="mt-1" providerId={choice.providerId} model={choice.model} baseURL={choice.baseURL} keyless={choice.keyless} ready={choice.usable} />
-        )}
+        {modelLine
+          ? <InferenceLineFacts className="mt-1" providerId={modelLine.providerId} model={modelLine.model} baseURL={modelLine.baseURL} keyless={modelLine.keyless} ready={modelLine.usable} />
+          : !choice.loading && <InferenceLineFacts className="mt-1" providerId={choice.providerId} model={choice.model} baseURL={choice.baseURL} keyless={choice.keyless} ready={choice.usable} />}
       </Choice>
 
       {(showAgents || acp) && (

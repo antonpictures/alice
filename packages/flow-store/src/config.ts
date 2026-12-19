@@ -41,9 +41,11 @@ export interface FlowConfig {
     /** Off, a paste leaves its text on the clipboard instead of putting the user's copy back. */
     restoreClipboard: boolean;
   };
-  /** Flow's own brain, used only while `override` is on; off, Flow follows the
-   *  default in settings.json (flowBrain in shared.ts). API mode has no fields
-   *  here: it uses the provider, model and effort set once in Settings > Models.
+  /** Flow's own brain. API mode keeps its provider, model and effort here, apart
+   *  from Chat's (Settings > Models): Computer Use can run a different model
+   *  without changing what answers the web or a call. Empty fields fall back to
+   *  Chat's pick until the first one is saved. Off, Flow follows the default in
+   *  settings.json (flowBrain in shared.ts).
    *  `agentModel` is the coding agent's own, which only that agent can name.
    *  `agentEffort` is how hard it thinks; "" is the agent's own default, which
    *  is the lowest it offers. */
@@ -53,6 +55,9 @@ export interface FlowConfig {
     agentId: string;
     agentModel: string;
     agentEffort: string;
+    providerId: string;
+    model: string;
+    effort: string;
   };
   voice: {
     speakReplies: boolean;
@@ -134,7 +139,7 @@ export interface FlowConfig {
 export const DEFAULT_FLOW_CONFIG: FlowConfig = {
   version: FLOW_CONFIG_VERSION,
   insertion: { method: process.platform === "linux" ? "type" : "paste", modifierHoldMs: 50, clipboardQuietMs: 200, clipboardTimeoutMs: 8000, restoreClipboard: true },
-  brain: { override: false, kind: "api", agentId: "", agentModel: "", agentEffort: "" },
+  brain: { override: false, kind: "api", agentId: "", agentModel: "", agentEffort: "", providerId: "", model: "", effort: "" },
   voice: {
     speakReplies: true,
     micId: "",
@@ -151,7 +156,7 @@ export const DEFAULT_FLOW_CONFIG: FlowConfig = {
   dictate: {
     enabled: false,
     cleanup: { punctuation: true, fillers: true, backtrack: true, lists: true, numbers: true },
-    brain: { override: false, kind: "api", agentId: "", agentModel: "", agentEffort: "" },
+    brain: { override: false, kind: "api", agentId: "", agentModel: "", agentEffort: "", providerId: "", model: "", effort: "" },
     polish: { enabled: false, tone: "natural" },
     stt: { override: false, variant: "", whisperSize: "" },
     micId: "",
@@ -290,6 +295,9 @@ export function parseFlowConfig(raw: unknown): FlowConfig {
       agentId: str(brain.agentId, d.brain.agentId),
       agentModel: str(brain.agentModel, d.brain.agentModel),
       agentEffort: str(brain.agentEffort, d.brain.agentEffort),
+      providerId: str(brain.providerId, d.brain.providerId),
+      model: str(brain.model, d.brain.model),
+      effort: str(brain.effort, d.brain.effort),
     },
     voice: {
       ...voice,
@@ -355,6 +363,9 @@ export function parseFlowConfig(raw: unknown): FlowConfig {
         agentId: str(dictateBrain.agentId, dd.brain.agentId),
         agentModel: str(dictateBrain.agentModel, dd.brain.agentModel),
         agentEffort: str(dictateBrain.agentEffort, dd.brain.agentEffort),
+        providerId: str(dictateBrain.providerId, dd.brain.providerId),
+        model: str(dictateBrain.model, dd.brain.model),
+        effort: str(dictateBrain.effort, dd.brain.effort),
       },
       polish: { ...polish, enabled: bool(polish.enabled, dd.polish.enabled), tone: one(polish.tone, TONES, dd.polish.tone) },
       stt: speechIn(dictateStt, dd.stt),

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_CALL_LINES } from "@companion/shared";
-import { castPick, checkedLineIdFor, lineChoiceWrites, lineEchoFor } from "./castPick";
+import { castPick, checkedLineIdFor, lineChoiceWrites, lineEchoFor, modelChoiceWrites, selectedLineId } from "./castPick";
 
 describe("castPick", () => {
   it("sends to the server only in a live call, for every default line", () => {
@@ -36,12 +36,13 @@ describe("lineChoiceWrites", () => {
     expect(lineChoiceWrites({ id: "nvidia", operator: "maria", provider: "nvidia" }, { hosted: true, inCall: false })).toEqual({});
   });
 
-  it("a provider line becomes the API-mode choice and clears an agent bind", () => {
-    expect(lineChoiceWrites({ id: "nvidia", operator: "maria", provider: "nvidia", model: "row-model" }, { hosted: false, inCall: false, savedModel: "saved-model" }))
-      .toEqual({ bind: null, settings: { liveProviderId: "nvidia", liveModel: "saved-model" } });
-    // No saved row: the live row's own model still applies.
+  it("a provider line clears an agent bind and saves the call line, never the served default", () => {
+    // Regression: calling a character wrote its provider+model into
+    // liveProviderId/liveModel, changing what the app serves online.
     expect(lineChoiceWrites({ id: "nvidia", operator: "maria", provider: "nvidia", model: "row-model" }, { hosted: false, inCall: false }))
-      .toEqual({ bind: null, settings: { liveProviderId: "nvidia", liveModel: "row-model" } });
+      .toEqual({ bind: null, settings: { callLine: "nvidia" } });
+    expect(lineChoiceWrites({ id: "nvidia", operator: "maria", provider: "nvidia", model: "row-model" }, { hosted: false, inCall: true }))
+      .toEqual({ bind: null });
   });
 
   it("an agent line binds that agent", () => {
@@ -51,6 +52,38 @@ describe("lineChoiceWrites", () => {
   it("any other line in the lobby becomes the saved default; mid-call nothing is saved", () => {
     expect(lineChoiceWrites({ id: "custom", operator: "alice" }, { hosted: false, inCall: false })).toEqual({ settings: { callLine: "custom" } });
     expect(lineChoiceWrites({ id: "custom", operator: "alice" }, { hosted: false, inCall: true })).toEqual({});
+  });
+});
+
+describe("selectedLineId", () => {
+  const rows = [{ id: "alice" }, { id: "hermes" }, { id: "radius" }];
+  it("checks the pick, then the provider match, then the saved default, then the first row", () => {
+    expect(selectedLineId(rows, "hermes", "radius", "alice")).toBe("hermes");
+    expect(selectedLineId(rows, undefined, "radius", "alice")).toBe("radius");
+    expect(selectedLineId(rows, undefined, undefined, "radius")).toBe("radius");
+    expect(selectedLineId(rows)).toBe("alice");
+  });
+  it("never checks an id the roster does not show", () => {
+    expect(selectedLineId(rows, "gone", "also-gone", "gone-too")).toBe("alice");
+  });
+});
+
+describe("modelChoiceWrites", () => {
+  const saved = JSON.stringify([
+    { id: "alice", name: "Alice of SIFTA Free", operator: "alice", provider: "ollama", model: "" },
+    { id: "hermes", name: "Solar SIFTA Free", operator: "hermes", provider: "openrouter", model: "old/model" },
+  ]);
+  it("writes the selected saved line's own model, never the served default", () => {
+    expect(modelChoiceWrites({ id: "hermes", provider: "openrouter" }, "new/model", saved)).toEqual({
+      callLines: JSON.stringify([
+        { id: "alice", name: "Alice of SIFTA Free", operator: "alice", provider: "ollama", model: "" },
+        { id: "hermes", name: "Solar SIFTA Free", operator: "hermes", provider: "openrouter", model: "new/model" },
+      ]),
+    });
+  });
+  it("an automatic line (or none) writes the API-mode default with its provider", () => {
+    expect(modelChoiceWrites({ id: "provider-nvidia", provider: "nvidia" }, "m", saved)).toEqual({ liveModel: "m", liveProviderId: "nvidia" });
+    expect(modelChoiceWrites(undefined, "m", saved)).toEqual({ liveModel: "m" });
   });
 });
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useSyncExternalStore } from "react";
-import { Settings2, PanelLeft, Timer } from "lucide-react";
+import { Settings2, Timer } from "lucide-react";
 import { OpenLiveOrb } from "@/components/OpenLiveOrb";
 import { ThreadPill } from "./ThreadPill";
 import { AgentBar, ApiBar, WorkspacePill } from "./AgentBar";
@@ -99,7 +99,6 @@ const noDrag = isDesktop ? "[-webkit-app-region:no-drag]" : "";
 // Draggable in the desktop app; leaves room for the macOS traffic-light buttons.
 export function TopBar() {
   const openSettings = useUi((s) => s.openSettings);
-  const toggleHistory = useUi((s) => s.toggleHistory);
   const assistantName = useAssistantName();
   // The title follows the line's operator: Radius leads his line under his
   // own name; Alice (the default host) keeps the owner's rename. A non-Alice
@@ -128,15 +127,6 @@ export function TopBar() {
       isNonMacDesktop ? "pr-window-controls" : "pr-3",
       isDesktop && "[-webkit-app-region:drag]")}>
       <div className="flex min-w-0 items-center gap-1">
-        {/* History is the owner's shelf of conversations. A visitor has their
-            own thread, not a library — so the door is the app's. */}
-        {!isHosted() && (
-          <Tooltip label="History" keys="H" className={noDrag}>
-            <Button variant="ghost" icon size="sm" onClick={toggleHistory} aria-label="Toggle history">
-              <PanelLeft />
-            </Button>
-          </Tooltip>
-        )}
         <div className="flex min-w-0 items-center gap-2 px-2">
           <OpenLiveOrb size={26} />
           <span className="truncate text-callout font-semibold tracking-tight">{title}</span>

@@ -158,7 +158,7 @@ export function timelineText({ items, tools }: FlowTimeline, stamp: (iso: string
   const lines: string[] = [];
   for (const it of items) {
     if (it.kind === "user") lines.push(`${stamp(it.at)}  You: ${it.text}`);
-    else if (it.kind === "reply") lines.push(`${stamp(it.at)}  Flow: ${it.text}`);
+    else if (it.kind === "reply") lines.push(`${stamp(it.at)}  Computer Use: ${it.text}`);
     else if (it.kind === "app") lines.push(`${stamp(it.at)}  In front: ${[it.app, it.window].filter(Boolean).join(" · ")}`);
     else if (it.kind === "stop") lines.push(`${stamp(it.at)}  You stopped it`);
     else for (const s of it.segments) for (const p of s.kind === "work" ? s.parts : s.kind === "step" ? [s.part] : []) {

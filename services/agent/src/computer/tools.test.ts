@@ -41,6 +41,7 @@ describe("the computer tools", () => {
     expect(r.content).toEqual([{ type: "text", text: "The window now.\nNotes, window 7." }]);
     expect(r.state![0]).toMatchObject({ type: "text" });
     expect((r.state![0] as { text: string }).text).toContain("1 button Save");
+    expect((r.state![0] as { text: string }).text).toContain("Notes: ⌘N makes a note");
     expect((r.state![0] as { text: string }).text).toContain("1280 by 960");
     expect(r.state![1]).toEqual({ type: "image", data: "PNG", mime: "image/png" });
   });
@@ -105,6 +106,16 @@ describe("the computer tools", () => {
     for (const t of tools.filter((t) => !t.readOnly && t.name !== "move")) expect(t.confirm, t.name).toBeTypeOf("function");
     expect(byName(tools, "move").confirm).toBeUndefined();
     expect(byName(tools, "click").confirm!({ app: "Notes" })).toBe("click in Notes");
+  });
+
+  it("name the risky control in the question, from the screen the model last saw", async () => {
+    const tree = "0 window Groceries\n\t1 button Save\n\t2 button Send";
+    const { port } = recorder((m) => (m === "getAppState" ? snapshot({ treeText: tree }) : { action: { path: "accessibility", actionName: "AXPress", verified: false }, state: snapshot({ treeText: tree }) }));
+    const tools = computerTools({ computer: port, device });
+    await byName(tools, "get_app_state").execute({}, ctx);
+    expect(byName(tools, "click").confirm!({ element: 2 })).toBe("click “Send” in com.apple.Notes");
+    expect(byName(tools, "click").consequential!({ element: 2 })).toBe("click “Send” in Notes");
+    expect(byName(tools, "click").consequential!({ element: 1 })).toBeNull();
   });
 
   it("let one driver act at a time, across sessions sharing one helper", async () => {

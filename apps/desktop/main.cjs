@@ -1346,7 +1346,7 @@ function closeToMenuBar() {
   if (!tray) { quitApp("app_menu"); return; } // nowhere to live on
   if (mainWin) mainWin.close();
   if (firstTime("closedToMenuBar") && Notification.isSupported()) {
-    const n = new Notification({ title: `${DISPLAY_NAME} is still running in the ${TRAY_PLACE}`, body: `Flow stays ready. Quit from the ${TRAY_PLACE} icon.`, silent: true });
+    const n = new Notification({ title: `${DISPLAY_NAME} is still running in the ${TRAY_PLACE}`, body: `Computer Use stays ready. Quit from the ${TRAY_PLACE} icon.`, silent: true });
     n.on("click", () => restoreMainWindow());
     n.show();
   }

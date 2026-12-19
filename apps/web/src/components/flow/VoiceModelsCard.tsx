@@ -14,7 +14,7 @@ export function VoiceModelsCard({ setup }: { setup: FlowVoiceSetup }) {
   const { step, plan, pct, blocked, start } = setup;
   if (step === "reading" || step === "ready") return null;
   const offer = modelsOffer(plan && plan.missing.length ? planModels(plan) : ["voice"], plan?.bytes ?? null);
-  const text = step === "downloading" ? { title: "Downloading the voice models", detail: "It keeps going if you leave this screen. Flow listens as soon as they're in." }
+  const text = step === "downloading" ? { title: "Downloading the voice models", detail: "It keeps going if you leave this screen. Computer Use listens as soon as they're in." }
     : step === "offline" || step === "failed" ? modelsFailed(step === "failed") : offer;
   return (
     <div role="group" aria-label="Voice models" className="flex flex-col gap-2 rounded-lg bg-card px-4 py-3 text-left shadow-card">

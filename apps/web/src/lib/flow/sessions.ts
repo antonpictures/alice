@@ -35,7 +35,7 @@ export interface FlowSessionDetail {
 
 const json = async <T>(url: string): Promise<T> => {
   const r = await fetch(url, { cache: "no-store" });
-  if (!r.ok) throw new Error(r.status === 404 ? "That session is gone." : "Couldn't read Flow's history.");
+  if (!r.ok) throw new Error(r.status === 404 ? "That session is gone." : "Couldn't read Computer Use's history.");
   return r.json() as Promise<T>;
 };
 
@@ -109,4 +109,4 @@ export const refreshFlowSessions = (qc: QueryClient) => Promise.all([
 ]);
 
 /** The one line a row leads with: what the person actually said. */
-export const sessionLine = (s: FlowSessionSummary): string => s.title || "Flow session";
+export const sessionLine = (s: FlowSessionSummary): string => s.title || "Computer Use session";

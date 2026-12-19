@@ -164,8 +164,8 @@ function NarrateToggle() {
     .then(() => qc.invalidateQueries({ queryKey: ["settings"] }))
     .catch(() => toast("Couldn't save that setting. Try again."));
   return (
-    <ListRow asLabel label={<span id="set-voice-narrate">Narrate agent progress</span>} detail="Calls and Flow, with a coding agent"
-      info={<>While a coding agent works in silence, say its plan steps out loud (&ldquo;Step 2 of 4: &hellip;&rdquo;). A few short lines a turn at most, and never while Flow keeps quiet.</>}>
+    <ListRow asLabel label={<span id="set-voice-narrate">Narrate agent progress</span>} detail="Calls and Computer Use, with a coding agent"
+      info={<>While a coding agent works in silence, say its plan steps out loud (&ldquo;Step 2 of 4: &hellip;&rdquo;). A few short lines a turn at most, and never while Computer Use keeps quiet.</>}>
       <Switch on={on} onFlip={flip} />
     </ListRow>
   );
@@ -198,7 +198,7 @@ function Conversation() {
   return (
     <Section id="set-voice-conversation" title="Conversation" desc="Turn-taking in plain words.">
       <ListGroup>
-        <ListRow label="Wait before answering" detail="Flow can keep its own" className="py-3"
+        <ListRow label="Wait before answering" detail="Computer Use can keep its own" className="py-3"
           info="How long it waits before deciding you have finished. The turn-taking timings live in Speech engine.">
           <div id="set-voice-wait" className="flex basis-full flex-col gap-2">
             <Segmented label="Wait before answering" className="grid w-full" value={preset === "custom" ? null : preset}
@@ -213,12 +213,12 @@ function Conversation() {
           </div>
         </ListRow>
         <ListRow asLabel label={<span id="set-voice-lipsync" className="flex flex-wrap items-center gap-x-2 gap-y-1">Lip sync shaping <Experimental /></span>}
-          detail="Calls only, not Flow"
+          detail="Calls only, not Computer Use"
           info="Shapes the orb's mouth from the words being spoken: rounding and puckering land, and a quiet mouth in silence. Off by default.">
           <Switch on={cfg.lipsync} onFlip={() => save({ ...cfg, lipsync: !cfg.lipsync })} />
         </ListRow>
         <ListRow asLabel label={<span id="set-voice-listening-sounds" className="flex flex-wrap items-center gap-x-2 gap-y-1">Listening sounds <Experimental /></span>}
-          detail="Calls only, not Flow"
+          detail="Calls only, not Computer Use"
           info="A quiet “mm-hmm” in the reply's voice at a pause while you talk at length. Never after a question or over your voice, and never in the transcript.">
           <Switch on={cfg.turn.backchannels} onFlip={() => save({ ...cfg, turn: { ...cfg.turn, backchannels: !cfg.turn.backchannels } })} />
         </ListRow>

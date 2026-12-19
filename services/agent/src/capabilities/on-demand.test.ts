@@ -136,9 +136,12 @@ describe("the tools array within a session", () => {
     ]);
     expect(messages.flatMap((m) => (m.role === "assistant" ? m.toolCalls?.map((c) => c.name) ?? [] : []))).toEqual([FIND_TOOLS, USE_TOOL, READ_TOOL]);
 
-    // What a 200-tool fixture costs every request, both ways.
+    // What a 200-tool fixture costs every request, both ways. The built-ins
+    // ride every request whatever the mode, so the saving is measured on the
+    // connector part alone: on-demand must keep that to a third.
     const all = JSON.stringify(toolSpecs(withConnectors().tools(FLOW, session, "off").list)).length;
-    expect(seen[0]!.length).toBeLessThan(all / 3);
+    const base = JSON.stringify(toolSpecs(withConnectors([]).tools(FLOW, session, "off").list)).length;
+    expect(seen[0]!.length).toBeLessThan(base + (all - base) / 3);
   });
 });
 

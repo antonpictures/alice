@@ -19,5 +19,6 @@ export * from "./memory";
 export * from "./capabilities";
 export * from "./files";
 export * from "./reminders";
+export * from "./bots";
 export * from "./edits";
 export * from "./tool-summary";

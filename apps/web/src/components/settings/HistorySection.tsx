@@ -44,11 +44,10 @@ export function HistorySection({ id, mode, noun, keep, onKeep, count, held, onCl
     featureUsed(`n_${mode}_history_clear`);
     void onClear().then((ok) => ok || toast("Couldn't delete them. Try again."));
   };
-  // The list is on the mode's screen, which Chat's drawer opens over its home.
+  // The list is on the mode's own screen.
   const show = () => {
     useUi.getState().closeSettings();
     useUi.getState().setMode(mode);
-    if (mode === "chat") useUi.getState().setHistoryOpen(true);
   };
 
   return (

@@ -8,7 +8,6 @@ import { APP_MODES, useUi } from "@/lib/uiStore";
 import { LiveDock } from "@/components/live/LiveDock";
 import { PhoneHome } from "@/components/live/PhoneHome";
 import { SettingsPage } from "@/components/settings/SettingsPage";
-import { HistorySidebar } from "@/components/HistorySidebar";
 import { useTourGate } from "@/components/SpotlightTour";
 import { useAppVersion } from "@/lib/useAppVersion";
 import { useHydrated } from "@/lib/useHydrated";
@@ -17,7 +16,6 @@ import { useLiveStore } from "@/lib/live/liveStore";
 import { useDefaultAgent } from "@/components/settings/WhoAnswers";
 import { loadModels, modelsCached, modelsReady } from "@/lib/live/models";
 import { wirePanelCmdRouter } from "@/lib/live/panelBridge";
-import { ModeSwitch, SwitchHole } from "@/components/flow/ModeSwitch";
 import { flowBridge } from "@/lib/flow/bridge";
 import { FlowShell } from "@/components/flow/FlowShell";
 import { CommandPalette } from "@/components/CommandPalette";
@@ -27,10 +25,6 @@ import { PrivacyNotice } from "@/components/PrivacyNotice";
 import { FeedbackPrompt } from "@/components/FeedbackPrompt";
 
 import { isHosted } from "@/lib/hosted";
-
-// One home for the mode switch: top centre of the window, clear of the traffic
-// lights on the left and the window controls on the right, in every mode.
-const MODE_SWITCH_AT = "fixed left-1/2 top-2 z-nav -translate-x-1/2";
 
 // Views slide the way the switch reads: Chat, Flow, Dictate, left to right.
 // `custom` is the direction (1 rightward, -1 leftward, 0 to only cross-fade).
@@ -140,7 +134,6 @@ export default function Home() {
       {/* Layers (globals.css "Layers under glass"): under the glass look the window
           is see-through, so a full-window surface hides the layers it covers. */}
       <div data-layer="view" className="relative">
-      {!liveOpen && <ModeSwitch className={MODE_SWITCH_AT} />}
       <AnimatePresence initial={false} mode="popLayout" custom={dir}>
         {view === "flow" ? (
           <motion.main key="flow" custom={dir} {...VIEW} className="relative flex min-h-dvh flex-col text-left">
@@ -154,7 +147,7 @@ export default function Home() {
                   server cannot tell which this window has). Desktop only (.desktop). The
                   hole is the mode switch's; see SwitchHole for why the strip has to cut
                   it rather than the switch. */}
-              <div className="app-drag fixed left-traffic-lights right-window-controls top-0 z-0 h-14"><SwitchHole /></div>
+              <div className="app-drag fixed left-traffic-lights right-window-controls top-0 z-0 h-14" />
 
               <div data-tour-root className="min-h-full">
                 <PhoneHome version={appVersion} onNewCall={startNew} onOpenSettings={openSettings} />
@@ -166,7 +159,6 @@ export default function Home() {
       </AnimatePresence>
       </div>
       {liveOpen && <div data-layer="stage"><LiveDock key={activeChatId} chatId={activeChatId} onExit={() => setLiveOpen(false)} /></div>}
-      {view === "chat" && <div data-layer="drawer"><HistorySidebar /></div>}
       <SettingsPage />
       <CommandPalette onNewChat={() => startNew({ dial: true })} />
       <ShortcutsSheet />

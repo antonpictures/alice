@@ -16,7 +16,7 @@ import { PATHS } from "./paths";
 // Stored shapes. Providers/settings/voice-profiles live in tiny JSON files;
 // chats + messages live in SQLite (append-shaped, growing — see sqlite.ts).
 interface ProviderRow { id: string; name: string; kind: string; apiKeyCiphertext: string | null; keyLast4: string | null; isDefault: boolean }
-interface ChatDbRow { id: string; title: string; created_at: string; updated_at: string | null; agent_id: string | null; cwd: string | null; agent_session_id: string | null; owner: string | null }
+interface ChatDbRow { id: string; title: string; created_at: string; updated_at: string | null; agent_id: string | null; cwd: string | null; agent_session_id: string | null; owner: string | null; models: string | null }
 
 /** The machine owner's namespace: pre-owner rows, desktop runs, scripts, and
  *  direct (secrethead-less dev) connections all live here. */
@@ -116,14 +116,21 @@ export function getProviderApiKey(id: string): string | null {
 const toSummary = (c: ChatDbRow): ChatSummary => ({
   id: c.id, title: c.title, createdAt: c.created_at, updatedAt: c.updated_at ?? c.created_at,
   agentId: c.agent_id ?? null, cwd: c.cwd ?? "", agentSessionId: c.agent_session_id ?? undefined,
+  ...(c.models && { models: modelsOf(c.models) }),
 });
 
-export async function createChat(id?: string, title = "Live conversation", owner = LOCAL_OWNER): Promise<ChatSummary> {
+/** The models column as a list; a broken value reads as none rather than failing History. */
+function modelsOf(raw: string | null): string[] {
+  if (!raw) return [];
+  try { const v = JSON.parse(raw); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { return []; }
+}
+
+export async function createChat(id?: string, title = "Live conversation", owner = LOCAL_OWNER, cwd?: string): Promise<ChatSummary> {
   const chatId = id ?? randomUUID();
   const db = getDb();
   withBusyRetry(() => db.prepare(
-    "INSERT OR IGNORE INTO chats (id, title, created_at, owner) VALUES (?, ?, ?, ?)"
-  ).run(chatId, title, new Date().toISOString(), owner));
+    "INSERT OR IGNORE INTO chats (id, title, created_at, owner, cwd) VALUES (?, ?, ?, ?, ?)"
+  ).run(chatId, title, new Date().toISOString(), owner, cwd?.trim() ? cwd : null));
   const row = db.prepare("SELECT * FROM chats WHERE id = ?").get(chatId) as unknown as ChatDbRow;
   return toSummary(row);
 }
@@ -531,6 +538,40 @@ export async function addMessage(chatId: string, role: MessageRole, content: Mes
     appendTranscript(chatId, seq, role, said, now);
   } catch { /* the readable copy is a view; never fail a message over it */ }
   return { id, chatId, role, content, live, createdAt: now };
+}
+
+/** Fill in a default folder for chats that never had one. Only touches empty
+ *  folders (NULL or ""), never overwrites a folder someone picked, and never
+ *  touches another owner's chats. Idempotent and safe to call on every read. */
+export function backfillEmptyChatFolders(defaultFolder: string, owner?: string): number {
+  const folder = defaultFolder.trim();
+  if (!folder) return 0;
+  const db = getDb();
+  let changed = 0;
+  withBusyRetry(() => {
+    const stmt = owner === undefined
+      ? db.prepare("UPDATE chats SET cwd = ? WHERE (cwd IS NULL OR trim(cwd) = '')")
+      : db.prepare("UPDATE chats SET cwd = ? WHERE (cwd IS NULL OR trim(cwd) = '') AND owner = ?");
+    const res = owner === undefined ? stmt.run(folder) : stmt.run(folder, owner);
+    changed = Number(res.changes);
+  });
+  return changed;
+}
+
+/** Record one model that answered in this chat, once. A call can switch
+ *  characters mid-talk, so the row keeps every distinct model in first-use
+ *  order (capped: a row is a label, not a log). */
+export function noteChatModel(chatId: string, model: string): void {
+  const m = model.trim().slice(0, 80);
+  if (!m) return;
+  const db = getDb();
+  withBusyRetry(() => {
+    const row = db.prepare("SELECT models FROM chats WHERE id = ?").get(chatId) as { models: string | null } | undefined;
+    if (!row) return;
+    const list = modelsOf(row.models);
+    if (list.includes(m) || list.length >= 8) return;
+    db.prepare("UPDATE chats SET models = ? WHERE id = ?").run(JSON.stringify([...list, m]), chatId);
+  });
 }
 
 /** Rewrites a saved message's blocks: a live reply cut back to what was voiced. */

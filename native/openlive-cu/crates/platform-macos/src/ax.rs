@@ -48,6 +48,11 @@ pub fn string(el: &AXUIElement, name: &str) -> Option<String> {
     attr(el, name).and_then(|v| text(&v))
 }
 
+/// A boolean attribute, as the element reports it ("AXEnabled").
+pub fn boolean(el: &AXUIElement, name: &str) -> Option<bool> {
+    attr(el, name).and_then(|v| v.downcast_ref::<CFBoolean>().map(|b| b.as_bool()))
+}
+
 pub fn element(el: &AXUIElement, name: &str) -> Option<Element> {
     attr(el, name).and_then(|v| v.downcast::<AXUIElement>().ok())
 }

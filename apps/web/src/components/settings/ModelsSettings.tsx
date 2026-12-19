@@ -17,8 +17,9 @@ import { Cast } from "./Cast";
 import { EmptyState, LoadingRows, StatusDot } from "./common";
 import { Segmented, Notice, SearchSelect, Input, ListGroup, ListRow, type SearchOption } from "@/components/ui";
 import { useApiModeChoice } from "@/lib/live/useApiModeChoice";
+import { orderedProviders } from "@/lib/providerList";
 import { Section } from "./Section";
-import { useDefaultBrain, WhoAnswers } from "./WhoAnswers";
+import { InferencePick, type InferencePickValue } from "./InferencePick";
 
 const fmtCtx = (n?: number) => (n ? (n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(1)}M` : `${Math.round(n / 1000)}k`) : "unknown");
 
@@ -54,7 +55,6 @@ export function ModelsSettings() {
   const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
 
   const { data: models = [], error: modelsError } = useQuery({ queryKey: ["models", providerId], queryFn: () => api.models(providerId), enabled: !!providerId, retry: false });
-  const answers = useDefaultBrain();
 
   const saveSetting = useMutation({
     mutationFn: (b: Record<string, string>) => api.updateSettings(b),
@@ -89,10 +89,10 @@ export function ModelsSettings() {
   const shownProvider = (id: string): string =>
     providerDisplayNames[id]?.trim() || PROVIDERS.find((p) => p.id === id)?.name || id;
 
-  const providerOptions: SearchOption[] = PROVIDERS.map((p) => ({
+  const providerOptions: SearchOption[] = orderedProviders.map((p) => ({
     value: p.id,
     label: shownProvider(p.id),
-    hint: p.keyless ? "local, no key" : providers.some((r) => r.kind === p.id && r.hasKey) ? "key saved" : "needs a key",
+    hint: p.keyless ? "no key needed" : providers.some((r) => r.kind === p.id && r.hasKey) ? "key saved" : "needs a key",
   }));
 
   const saveName = (name: string) => {
@@ -112,13 +112,13 @@ export function ModelsSettings() {
 
   return (
     <div className="flex flex-col gap-7">
-      <Section id="set-models-default" title="Default" desc="Calls and chats.">
-        <WhoAnswers id="default" label="Who answers by default" value={answers.brain} onPick={answers.pick} />
+      <Section id="set-models-default" title="Default" desc="The web's default, and what boots with it.">
+        <DefaultPick />
       </Section>
 
       <Section id="set-models-key" title="Model" desc={'"Alice of SIFTA Free" served online'}>
         <div className="flex flex-col gap-4">
-          {!usable && answers.brain?.kind === "api" && (
+          {!usable && !settings?.defaultAgent && (
             <EmptyState icon={KeyRound}>
               No key yet. Paste one below, or pick an Agent instead.
             </EmptyState>
@@ -186,4 +186,31 @@ export function ModelsSettings() {
       <Cast />
     </div>
   );
+}
+
+/** Cortex's default, in the same connected pick Computer Use uses. */
+function DefaultPick() {
+  const qc = useQueryClient();
+  const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
+  const choice = useApiModeChoice();
+  const save = useMutation({
+    mutationFn: (b: Record<string, string>) => api.updateSettings(b),
+    onSuccess: (s) => { qc.setQueryData(["settings"], s); void qc.invalidateQueries({ queryKey: ["models"] }); void qc.invalidateQueries({ queryKey: ["flow-config"] }); },
+    onError: () => toast("Couldn\u2019t save that choice. Try again."),
+  });
+  const value: InferencePickValue = {
+    kind: settings?.defaultAgent ? "acp" : "api",
+    providerId: choice.providerId,
+    model: settings?.liveModel ?? "",
+    effort: settings?.liveEffort ?? "auto",
+    agentId: settings?.defaultAgent ?? "",
+    agentModel: settings?.defaultAgentModel ?? "",
+    agentEffort: settings?.defaultAgentEffort ?? "",
+  };
+  const change = (p: Partial<InferencePickValue>) => {
+    const next = { ...value, ...p };
+    if (next.kind === "acp") save.mutate({ defaultAgent: next.agentId, defaultAgentModel: next.agentModel, defaultAgentEffort: next.agentEffort });
+    else save.mutate({ liveProviderId: next.providerId, liveModel: next.model, liveEffort: next.effort, defaultAgent: "", defaultAgentModel: "", defaultAgentEffort: "" });
+  };
+  return <InferencePick value={value} onChange={change} />;
 }

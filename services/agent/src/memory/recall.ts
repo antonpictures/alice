@@ -1,6 +1,6 @@
 // Recall over what Imperial Daily actually stored, in code. A question about the past
 // must never be answered from the camera or from the model's parameters.
-import { listChats, readFacts, searchFacts, searchMessages, visibleTo, LOCAL_OWNER, type SearchHit, type Fact } from "@companion/db";
+import { activeFact, listChats, readFacts, searchFacts, searchMessages, visibleTo, LOCAL_OWNER, type SearchHit, type Fact } from "@companion/db";
 
 /** A question about earlier turns, a named entity we may have seen, or an exact count. */
 const PAST = /\b(did|do|have|has)\s+(?:i|we|you)\s+(?:ever|already|before)?\s*(?:mention|say|said|tell|show|showed|keep|kept|remember|talk|share|shared)\b|\b(did|have|has)\s+(?:i|we|you)\s+(?:ever|already|before)?\s*(?:see|seen|look)\b|\bwhat\s+did\s+(?:i|we|you)\s+(?:say|tell|show|mention|call)\b|\bwhen\s+did\s+(?:i|we)\b|\bwhat\s+was\s+the\s+(?:first|last)\b|\bname\s+(?:any|a|the)\b|\bwhat\s+(?:brand|account|handle|swimsuit|swimwear)\b|\bhow\s+many\b|\bbefore\b|\bearlier\b|\byesterday\b/i;
@@ -230,14 +230,18 @@ export function latestStatedPersonFromDisk(): { name: string; handle?: string } 
  */
 export function memoryHeader(maxFacts = 10, owner: string = LOCAL_OWNER): string {
   let facts: Fact[] = [];
-  try { facts = readFacts().filter((f) => visibleTo(f, owner)); } catch { return ""; }
+  try {
+    // Things (objects) are not tracked separately, and corrected/expired claims
+    // stay on disk as history without taking up live context.
+    facts = readFacts().filter((f) => f.kind !== "object" && visibleTo(f, owner) && activeFact(f));
+  } catch { return ""; }
   if (!facts.length) return "";
   const now = Date.now();
   const recent = [...facts]
     .sort((a, b) => salienceOf(b, now) - salienceOf(a, now) || (b.at ?? "").localeCompare(a.at ?? ""))
     .slice(0, maxFacts);
-  const lines = recent.map((f) => `- [${f.kind}] ${f.text.slice(0, 160)}`);
-  return `\n\n--- WHAT YOU'VE KEPT ABOUT THEM (background context from earlier conversations; use it to understand him, not as a topic to raise unless he brings it up) ---\n${lines.join("\n").slice(0, 1400)}`;
+  const lines = recent.map((f) => `- [${f.kind}] ${f.text.slice(0, 160)}${f.at ? ` (${f.at.slice(0, 10)})` : ""}`);
+  return `\n\n--- WHAT YOU'VE KEPT ABOUT THEM (background context from earlier conversations; use it to understand him, not as a topic to raise unless he brings it up) ---\nToday: ${new Date(now).toISOString()}\n${lines.join("\n").slice(0, 1400)}`;
 }
 
 /** Disk evidence, formatted for a turn: date, chat, verbatim words. Nothing invented. */
@@ -245,7 +249,7 @@ export function recallBlock(query: string, owner: string = LOCAL_OWNER): { text:
   const ownChats = new Set(listChats(owner).map((c) => c.id));
   const titles = new Map(listChats(owner).map((c) => [c.id, c.title]));
   const messages: SearchHit[] = searchMessages(query, { limit: 32 }).filter((m) => ownChats.has(m.chatId)).slice(0, 6);
-  let facts: Fact[] = searchFacts(query, 4, owner);
+  let facts: Fact[] = searchFacts(query, 4, owner).filter((f) => f.kind !== "object" && activeFact(f));
   // A name question gets the one last-stated name, not every candidate fact
   // the search happened to surface.
   if (directScreenPersonQuestion(query)) {

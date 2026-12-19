@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Lip-sync demo — Inception host character</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b0b0f; color: #e6e6ea; font-family: ui-monospace, Menlo, monospace; overflow: hidden; }
+  #stage { display: grid; grid-template-columns: 1fr 1fr; height: 100%; gap: 16px; padding: 16px; }
+  .pane { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 45%, #15151d, #0b0b0f); border: 1px solid #1f1f2a; border-radius: 16px; overflow: hidden; }
+  .pane h2 { margin: 0; position: absolute; top: 14px; left: 16px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: #9aa0a6; }
+  .pane .tag { position: absolute; top: 14px; right: 16px; font-size: 11px; color: #6b7280; }
+  canvas { width: 280px; height: 280px; }
+  #controls { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; background: #0f0f16cc; padding: 8px 12px; border-radius: 10px; backdrop-filter: blur(6px); }
+  #controls select, #controls button { background: #1a1a26; color: #e6e6ea; border: 1px solid #2a2a3a; border-radius: 6px; padding: 4px 8px; font: inherit; font-size: 12px; cursor: pointer; }
+  #controls button.playing { background: #2a2a4a; }
+  #readout { position: absolute; bottom: 12px; left: 16px; right: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; pointer-events: none; }
+  .read { background: #0f0f16cc; border: 1px solid #1f1f2a; border-radius: 10px; padding: 10px 12px; font-size: 11px; line-height: 1.5; backdrop-filter: blur(6px); }
+  .read b { color: #fff; }
+  .badge { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 10px; margin-left: 6px; background: #1a1a26; color: #9aa0a6; }
+  .badge.on { background: #2a4a2a; color: #9effa1; }
+  .badge.clamp { background: #4a2a4a; color: #ffa1f5; }
+  .badge.width { background: #2a3a5a; color: #9ec5ff; }
+  .badge.close { background: #5a3a2a; color: #ffc9a1; }
+  .head { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); text-align: center; pointer-events: none; }
+  .head .title { font-size: 15px; font-weight: 600; letter-spacing: .04em; }
+  .head .sub { font-size: 11px; color: #6b7280; margin-top: 2px; }
+</style>
+</head>
+<body>
+<div class="head">
+  <div class="title">Inception host character — lip-sync demo (orb face)</div>
+  <div class="sub">provider-inception · desk "Inference" · no portrait → drawn face · band-only (left) vs band + clamp (right)</div>
+</div>
+<div id="stage">
+  <div class="pane">
+    <h2>Band only</h2>
+    <span class="tag">current shipping driver</span>
+    <canvas id="c0" width="280" height="280"></canvas>
+  </div>
+  <div class="pane">
+    <h2>Band + clamp</h2>
+    <span class="tag">mouth.ts overlay (experimental)</span>
+    <canvas id="c1" width="280" height="280"></canvas>
+  </div>
+</div>
+<div id="readout">
+  <div class="read" id="r0"></div>
+  <div class="read" id="r1"></div>
+</div>
+<div id="controls">
+  <select id="utt"></select>
+  <button id="play">Play</button>
+  <button id="pause">Pause</button>
+  <button id="loop">Loop: on</button>
+  <span style="font-size:11px;color:#9aa0a6">speed 1.0×</span>
+</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

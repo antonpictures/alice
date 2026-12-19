@@ -101,6 +101,16 @@ describe("sqlite chat store + JSON migration", () => {
     expect(q.getAllSettings()).toEqual({ "bind:other-chat": "codex" }); // its per-chat settings go with it
   });
 
+  it("keeps every model that answered, once, in first-use order", async () => {
+    const q = await freshDb();
+    const chat = await q.createChat(undefined, "Switched mid-talk");
+    q.noteChatModel(chat.id, "Muse Ember 1.1");
+    q.noteChatModel(chat.id, "qwen3.5-32k:latest");
+    q.noteChatModel(chat.id, "Muse Ember 1.1"); // the same model again: not repeated
+    q.noteChatModel(chat.id, "   ");            // nothing to record
+    expect(q.listChats()[0]!.models).toEqual(["Muse Ember 1.1", "qwen3.5-32k:latest"]);
+  });
+
   it("setChatContext drops the old agent's session id only when the caller says the agent changed", async () => {
     const q = await freshDb();
     const chat = await q.createChat(undefined, "Repoint");

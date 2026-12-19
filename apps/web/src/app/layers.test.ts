@@ -24,7 +24,7 @@ describe("layers under glass", () => {
 
   it("the page puts each layer under its own tag", () => {
     const page = read("app/page.tsx");
-    for (const layer of ["view", "stage", "drawer"]) expect(page).toContain(`data-layer="${layer}"`);
+    for (const layer of ["view", "stage"]) expect(page).toContain(`data-layer="${layer}"`);
   });
 
   it("hides covered layers only under glass, and never mid look switch", () => {

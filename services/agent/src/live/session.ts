@@ -2,14 +2,14 @@ import { randomUUID } from "node:crypto";
 import type { WebSocket } from "ws";
 import type { SseEvent, MessageBlock, LiveServerMsg } from "@companion/shared";
 import { LIVE_TAG, liveClientMsgSchema, agentLabel, classifyError, cleanDisplayName, lineById, resolveAgentModel, startReasonOf, toolSummary, withReplyLanguage, type AgentMetaWire, type LanguageCode } from "@companion/shared";
-import { createChat, addMessage, updateMessageContent, listMessages, renameChat, getSetting, setSetting, setChatContext, deleteChatsBefore, chatOwner, turnsLeft, spendTurn, LOCAL_OWNER } from "@companion/db";
+import { createChat, addMessage, updateMessageContent, listMessages, renameChat, getSetting, setSetting, setChatContext, deleteChatsBefore, chatOwner, turnsLeft, spendTurn, LOCAL_OWNER, noteChatModel } from "@companion/db";
 import { historyKeep, KEEP_MS } from "@companion/flow-store/shared";
 import type { Message } from "@companion/harness";
 import type { Approve, Emit, LiveSource, OverlayMark, Session, Tool } from "../capabilities/types.js";
 import { registry } from "../capabilities/registry.js";
 import { CHAT } from "../capabilities/profiles.js";
 import { NOT_APPROVED } from "../capabilities/approval.js";
-import { alwaysAllowDefault, loadAlwaysAllowed, rememberAlwaysAllowed } from "./always-allow.js";
+import { alwaysAllowDefault, broadestAllow, loadAlwaysAllowed, rememberAlwaysAllowed } from "./always-allow.js";
 import { rememberShare, shareIntent, shareSources as globalShareSources } from "./share-state.js";
 import { offerOf, ToolSet } from "../capabilities/dispatch.js";
 import { bridgedDevice, DEVICE_TIMEOUT_MS } from "../capabilities/device.js";
@@ -33,7 +33,7 @@ import { isClosedPipe } from "../agents/acp-agent.js";
 import { createBoundAgent, setBoundAgent, boundAgent, agentCwd, PERMISSION_CANCELLED, type Agent, type AgentId, type ElicitationAnswer, type ElicitationAsk, type PermissionAskOption, type ReplayMessage } from "../agents/index.js";
 import { emitFact, type AgentFactProps } from "../telemetry/emit.js";
 import { askOutcome, brainOf, modelFact, permissionFact, toolTally, reportReply, reportTurnError, TurnTimer, type Brain as BrainIdent, type PermissionOutcome } from "../telemetry/facts.js";
-import { callLines, characterVoiceFor, defaultLineId, resolveLive } from "../providers.js";
+import { callLines, characterVoiceFor, defaultLineId, resolveLive, resolveLivePick } from "../providers.js";
 import { log } from "../log.js";
 import { cancelledText, sentAside } from "../turn.js";
 import { REASONING_OPEN } from "../memory/recall.js";
@@ -230,7 +230,7 @@ export class LiveSession {
   private readonly hear = (m: ReminderMsg) => this.send(m);
 
   /** `device`: the client is the desktop app, which can reach the ol-input addon. */
-  constructor(private ws: WebSocket, private chatId: string, private lang?: LanguageCode, device = false, readonly identity: CallerIdentity = { id: LOCAL_OWNER, name: "Owner", kind: "local" }) {
+  constructor(private ws: WebSocket, private chatId: string, private lang?: LanguageCode, device = false, readonly identity: CallerIdentity = { id: LOCAL_OWNER, name: "Owner", kind: "local" }, modelPick?: { providerId?: string; model?: string; effort?: string }) {
     // What the call can reach. The client answers every bridge op; the camera
     // frame for the device comes from the share the call already holds.
     // Whole-computer mode is the DEFAULT (ALICE_FULL_COMPUTER=0 opts out;
@@ -310,6 +310,12 @@ export class LiveSession {
       owner: this.identity.id,
       onSpeaker: (id) => this.announceSpeaker(id),
     });
+    // A bot run's own inference pick, for this session only: it never rewrites
+    // the saved default the person sees in Settings.
+    if (modelPick?.providerId && modelPick.model) {
+      const pick = resolveLivePick(modelPick.providerId, modelPick.model, modelPick.effort ?? "auto");
+      if (pick) this.runner.setModelOverride(pick);
+    }
 
     ws.on("message", (data: Buffer, isBinary: boolean) => {
       if (isBinary) this.onBinary(data);
@@ -347,7 +353,7 @@ export class LiveSession {
       // (A brand-new id has no owner yet — createChat stamps this one.)
       const priorOwner = chatOwner(this.chatId);
       if (priorOwner && priorOwner !== this.identity.id) throw new Error("not found");
-      await createChat(this.chatId, "Live conversation", this.identity.id);
+      await createChat(this.chatId, "Live conversation", this.identity.id, resolveWorkspaceRoot());
       const prior = this.rehydrate();
       if (prior.length) this.runner.seed(prior);
     }
@@ -774,6 +780,15 @@ export class LiveSession {
           if (stamp) for (const b of blocks) if (b.type === "text" && !b.speakerName) b.speakerName = stamp;
         }
         const saved = await addMessage(this.chatId, "assistant", blocks, true /* live */).catch((e) => { log.error("live", "persist assistant turn:", e); return null; });
+        // Who answered this turn, for History's tag. A cast-addressed turn is
+        // answered by the built-in runner even while an agent holds the call;
+        // otherwise the bound agent's current model answers, and mid-talk
+        // switches land here turn by turn.
+        const agentModel = this.lastMeta?.currentModelId;
+        const answeredBy = this.agent && !castRouted
+          ? (this.lastMeta?.models.find((m) => m.id === agentModel)?.name ?? agentModel ?? "")
+          : (() => { try { return resolveLive().model; } catch { return ""; } })();
+        if (answeredBy) noteChatModel(this.chatId, answeredBy);
         if (saved && !ac.signal.aborted) this.lastReply = { id: saved.id, blocks, byRunner };
       }
       this.send({ t: "sse", event: { type: "done" }, turn: this.replyTurn });
@@ -1158,6 +1173,13 @@ export class LiveSession {
    *  tool card when toolCallId is known) and await the chosen option id; times
    *  out to "deny" so a hung decision never wedges a turn. */
   private askPermission(question: string, options: PermissionAskOption[], toolCallId?: string): Promise<string> {
+    // The owner's standing default answers for them: yes to everything, the
+    // broadest yes first (allow_always stops the repeats). Read live, so the
+    // Settings switch applies mid-call.
+    if (alwaysAllowDefault()) {
+      const allow = broadestAllow(options);
+      if (allow) { permissionFact("call", "auto_allowed"); return Promise.resolve(allow); }
+    }
     return new Promise((resolve) => {
       if (this.closed) { permissionFact("call", "cancelled"); return resolve("deny"); }
       // A cut or finished turn's late ask: its number is stale, so the client drops it,

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ChevronLeft } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { isDesktop, isMacDesktop } from "@/lib/platform";
 import { flowBridge } from "@/lib/flow/bridge";
@@ -9,9 +10,10 @@ import { useFlowConfig } from "@/lib/flow/useFlowConfig";
 import { FLOW_ONBOARDED_DONE, flowOnboardingDue } from "@/lib/flow/onboarding";
 import { useOnboarding } from "@/lib/prefs";
 import { coverConcepts } from "@/components/SpotlightTour";
+import { Button } from "@/components/ui";
+import { useUi } from "@/lib/uiStore";
 import { FlowHome } from "./FlowHome";
 import { FlowOnboarding } from "./FlowOnboarding";
-import { SwitchHole } from "./ModeSwitch";
 
 // Flow's half of the window. One home behind one header, with a session open
 // over it, and a first run in front until the person has been asked for what
@@ -26,6 +28,7 @@ export function FlowShell() {
   const [onboarding, setOnboarding] = useState<boolean | undefined>(undefined);
   const { caps, refresh } = useFlowCapabilities();
   const { config, save } = useFlowConfig();
+  const setMode = useUi((s) => s.setMode);
 
   // Read again when it changes: Welcome can finish it, and Show me around again starts it over.
   const flag = useOnboarding((s) => s.flowOnboarded);
@@ -61,10 +64,16 @@ export function FlowShell() {
           and draws over it at the same place in every mode. The bar floats over
           the page, so what scrolls passes behind the switch instead of ending
           at the bar. */}
-      <header className={cn("absolute inset-x-0 top-0 flex h-14 items-center gap-3 pr-3",
+      <header className={cn("absolute inset-x-0 top-0 z-10 flex h-14 items-center gap-3 pr-3",
         // An open session covers this bar, and a drag region under an overlay still eats its clicks.
         isMacDesktop ? "pl-traffic-lights" : "pl-4", isDesktop && !sessionId && "app-drag", !isDesktop && "pointer-events-none")}>
-        {isDesktop && <SwitchHole />}
+        {!sessionId && (
+          <Button variant="call" size="md" onClick={() => setMode("chat")}
+            className="ol-call-button pointer-events-auto min-w-[9.5rem] shrink-0 justify-center gap-2 px-5 text-callout [-webkit-app-region:no-drag]">
+            <ChevronLeft aria-hidden />
+            Back to Chat
+          </Button>
+        )}
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col animate-fade-in">

@@ -80,6 +80,24 @@ test("compactFacts drops junk facts and their derived people lines", async () =>
   expect(findPerson("Enjoy") ?? "").not.toContain("Enjoy came up");
 });
 
+test("verb phrases and things never become people; a person dossier is dated", async () => {
+  const { appendFacts, durableFact, findPerson, listPeopleFiles } = await import("./memory-files");
+  expect(durableFact({ kind: "person", text: "Ensures the children learn something on the computer." })).toBe(false);
+  expect(durableFact({ kind: "person", text: "Has a friend named Chad." })).toBe(false);
+  expect(durableFact({ kind: "object", text: "The owner touched a blue ceramic mug on the desk." })).toBe(false);
+  expect(appendFacts([
+    { kind: "person", text: "Ensures the children learn something on the computer." },
+    { kind: "object", text: "The owner touched a blue ceramic mug on the desk." },
+  ])).toBe(0);
+  expect(listPeopleFiles().some((p) => p.name === "ensures")).toBe(false);
+  appendFacts([{ kind: "person", text: "Gigi is George's ex-girlfriend.", at: "2026-12-17T10:00:00.000Z" }]);
+  const body = findPerson("gigi")!;
+  expect(body).toContain("## Current");
+  expect(body).toContain("Gigi is George's ex-girlfriend.");
+  expect(body).toContain("2026-12-17");
+  expect(body).toContain("Living dossier");
+});
+
 test("rememberPerson's handle fact names no platform", async () => {
   const { rememberPerson, readFacts } = await import("./memory-files");
   rememberPerson("Jade", "jade.syret", "store this human in your memory");

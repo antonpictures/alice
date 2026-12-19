@@ -98,7 +98,7 @@ Welcome already did:
 | Way in | What it does |
 |---|---|
 | Double tap `Control` (`Ctrl` on Windows and Linux), either side | Opens Flow. The same gesture closes it. The key is yours to change. |
-| *(tray)* | The menu bar icon carries **Start Flow** (the gesture itself, fired from there) and **Stop Flow** while the orb is up. It opens Flow exactly as a double tap would. |
+| *(tray)* | The menu bar icon carries **Start Computer Use** (the gesture itself, fired from there) and **Stop Computer Use** while the orb is up. It opens Flow exactly as a double tap would. |
 | **Flow is on** on Flow's home | On/off switch for the key listener. Off closes Flow and ignores the gesture until you turn it back on, here or from the tray, and stays off when Imperial Daily restarts. Settings > Flow says which it is and links here. |
 | Command palette > **Start Flow** | The same as the tray's, from the Imperial Daily window. |
 | Flow tab in the Imperial Daily window | [Flow's home](#flows-home): the switch, readiness, who answers, and your history. |
@@ -108,7 +108,7 @@ The tray (menu bar) menu:
 ```
  Open Imperial Daily
  ─────────────────────────────
- Start Flow                     Stop Flow while the orb is up
+ Start Computer Use             Stop Computer Use while the orb is up
  ─────────────────────────────
  Settings…                    ⌘,
  ─────────────────────────────
@@ -118,11 +118,11 @@ The tray (menu bar) menu:
 Flow's own switch still lives on Flow's home; the tray's Start is the same gesture the key fires, and Stop dismisses an orb already open.
 
 
-The status line reads **Flow is ready** (with the gesture, `Double-tap Ctrl`
-on Windows and Linux), **Flow is open** (only while the orb is Flow's),
-**Flow needs permission** (with
+The status line reads **Computer Use is ready** (with the gesture, `Double-tap Ctrl`
+on Windows and Linux), **Computer Use is open** (only while the orb is Flow's),
+**Computer Use needs permission** (with
 **Allow Accessibility…** under it, **Allow input access…** off macOS),
-**Flow stopped listening** (the key listener died) or **Flow is off** (the
+**Computer Use stopped listening** (the key listener died) or **Computer Use is off** (the
 switch on Flow's home is off).
 
 Flow only listens to the keyboard for its keys, has no wake word, and opens
@@ -297,7 +297,7 @@ is one, a single button that fixes it.
 | That answer never came back | Nothing arrived for 90 seconds | Say it again |
 | The connection dropped mid-answer | The local link went down mid-reply | Say it again |
 
-Every card also has **Close Flow**.
+Every card also has **Close Computer Use**.
 
 ## Settings
 

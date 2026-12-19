@@ -51,9 +51,9 @@ describe("settings search", () => {
   });
 
   it("finds who answers by the words the screens use, every place it is set ahead of the rest", () => {
-    expect(new Set(find("who answers").slice(0, 3))).toEqual(new Set(["Who answers by default", "Who answers in Chat", "Who answers in Flow"]));
+    expect(new Set(find("who answers").slice(0, 3))).toEqual(new Set(["Who answers by default", "Who answers in Chat", "Who answers in Computer Use"]));
     for (const q of ["coding agent", "api key"]) expect(find(q)).toContain("Who answers by default");
-    expect(find("brain")).toEqual(expect.arrayContaining(["Who answers by default", "Who answers in Flow"]));
+    expect(find("brain")).toEqual(expect.arrayContaining(["Who answers by default", "Who answers in Computer Use"]));
   });
 
   it("finds how you talk and its key under General, by the words people use", () => {
@@ -61,7 +61,7 @@ describe("settings search", () => {
     expect(find("double tap")).toContain("Open Computer Use key");
     expect(find("idle")).toContain("Close after silence");
     const rows = SETTINGS_INDEX.filter((e) => ["How you talk", "Close after silence", "Open Computer Use key"].includes(e.label));
-    expect(rows.map((e) => e.tab)).toEqual(["general", "general", "general"]);
+    expect(rows.map((e) => e.tab)).toEqual(["general", "general", "flow"]);
     expect(find("push to talk", false)).toEqual(["How you talk"]);
   });
 
@@ -108,7 +108,7 @@ describe("settings search", () => {
 
   it("finds the one shared wait by its new names and its old ones", () => {
     for (const q of ["patient", "quick", "snappy", "relaxed"]) expect(find(q)[0]).toBe("Wait before answering");
-    expect(find("wait")).toEqual(["Wait before answering", "Flow's own wait"]);
+    expect(find("wait")).toEqual(["Wait before answering", "Computer Use's own wait"]);
   });
 
   it("files Chat's own rows under Chat, narration and the engine under Audio", () => {

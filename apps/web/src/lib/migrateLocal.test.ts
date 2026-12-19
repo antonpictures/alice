@@ -34,7 +34,7 @@ describe("fromLocalStorage", () => {
   it("moves every old key into its group and field, and removes them all", () => {
     const { patch, remove } = run({ ...OLD, "openlive-models-ready-v1": "wasm:tiny", "openlive-debug": "tts", "someone-else": "x" });
     expect(patch).toEqual({
-      ui: { mode: "flow", capabilitiesTab: "skills", sessionsFilter: "openlive", transcriptOpen: false, transcriptWidth: 420 },
+      ui: { mode: "flow", capabilitiesTab: "skills", transcriptOpen: false, transcriptWidth: 420 },
       disclosure: { "adv:voice": true },
       voice: { pipeline: { language: "fr" }, pttEnabled: true },
       sessions: {

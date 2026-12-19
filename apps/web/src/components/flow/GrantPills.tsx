@@ -38,7 +38,7 @@ export function GrantPills({ mode, missing, refresh, tour }: { mode: Exclude<App
       {missing.map((what) => (
         <FixPill key={what} onClick={() => void flowBridge()?.request(what, mode === "flow" ? "flow_home" : "other").then(refresh)}
           tip={what === "microphone" ? `${name} hears you through the microphone`
-            : mode === "flow" ? `Flow needs ${access} to hear its key in every app` : `Dictate needs ${access} to hear its key and type for you`}>
+            : mode === "flow" ? `Computer Use needs ${access} to hear its key in every app` : `Dictate needs ${access} to hear its key and type for you`}>
           {what === "microphone" ? "Allow microphone" : `Allow ${access}`}
         </FixPill>
       ))}

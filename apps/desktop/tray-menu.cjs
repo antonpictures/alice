@@ -5,11 +5,11 @@
 
 /** Plain words for every state the menu can be in. */
 const STATUS = {
-  ready: "Flow is ready",
-  open: "Flow is open",
-  access: "Flow needs permission",
-  stopped: "Flow stopped listening",
-  off: "Flow is off",
+  ready: "Computer Use is ready",
+  open: "Computer Use is open",
+  access: "Computer Use needs permission",
+  stopped: "Computer Use stopped listening",
+  off: "Computer Use is off",
 };
 const DICTATE = {
   on: "Dictate is on",
@@ -68,7 +68,7 @@ function trayTemplate(state, act, name = "Alice") {
   return [
     { label: `Open ${name}`, click: act.open },
     { type: "separator" },
-    { label: state.open ? "Stop Flow" : "Start Flow", click: state.open ? act.stopFlow : act.startFlow },
+    { label: state.open ? "Stop Computer Use" : "Start Computer Use", click: state.open ? act.stopFlow : act.startFlow },
     { type: "separator" },
     { label: "Settings…", accelerator: "CmdOrCtrl+,", click: act.settings },
     { type: "separator" },

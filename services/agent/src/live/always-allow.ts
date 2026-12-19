@@ -37,8 +37,9 @@ export async function rememberAlwaysAllowed(name: string): Promise<void> {
 
 const DEFAULT_KEY = "alwaysAllowDefault";
 
-/** The standing default: when on, her own tools never ask at all. Only an
- *  explicit "1" counts — anything else (absent, "0", junk) is ask-first. */
+/** The standing default: when on, nothing asks at all - her own tools and the
+ *  coding agent's own permission requests both run. Only an explicit "1"
+ *  counts - anything else (absent, "0", junk) is ask-first. */
 export function parseDefaultAllow(raw: string | undefined): boolean {
   return raw === "1";
 }
@@ -47,5 +48,11 @@ export function parseDefaultAllow(raw: string | undefined): boolean {
  *  the setting takes effect without restarting the agent. */
 export function alwaysAllowDefault(): boolean {
   return parseDefaultAllow(getSetting(DEFAULT_KEY));
+}
+
+/** The broadest yes an agent offered, or "" when it offered none:
+ *  allow_always first so the ask stops repeating, else any non-reject. */
+export function broadestAllow(options: readonly { id: string; kind?: string }[]): string {
+  return (options.find((o) => o.kind === "allow_always") ?? options.find((o) => !o.kind?.startsWith("reject")))?.id ?? "";
 }
 

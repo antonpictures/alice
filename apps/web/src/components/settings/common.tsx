@@ -96,7 +96,7 @@ export function ModeOnLine({ id, mode, on }: { id: string; mode: "flow"; on: boo
   return (
     <p id={id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-label">
       <StatusDot tone={on ? "success" : "muted"}>{name} is {on ? "on" : "off"}.</StatusDot>
-      {!inCall && <button type="button" onClick={go} className={cn(linkClass, "text-caption")}>Turn it {on ? "off" : "on"} in {name}</button>}
+      {!inCall && <button type="button" onClick={go} className={cn(linkClass, "text-caption")}>History</button>}
     </p>
   );
 }

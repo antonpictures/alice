@@ -43,6 +43,9 @@ export interface ChatSummary {
    *  connect. Links an Imperial Daily chat to its on-disk agent session so History can
    *  dedup the two and "continue in the CLI" is possible. */
   agentSessionId?: string;
+  /** Every model that answered a turn here, first use first (a call may switch
+   *  characters/models mid-talk). Absent when nothing was recorded yet. */
+  models?: string[];
 }
 
 /** History grouped workspace → chat for the left History sidebar. All agents'
@@ -58,6 +61,8 @@ export interface HistoryChat {
   agentId: string | null;   // null = built-in Imperial Daily assistant
   source: "openlive" | "external";
   resumeSessionId?: string; // agent ACP sessionId to loadSession (external), if any
+  /** Imperial Daily chats: every model that answered, first use first. */
+  models?: string[];
 }
 export interface HistoryWorkspace {
   cwd: string;              // "" = no folder (legacy/none) — always sorted last

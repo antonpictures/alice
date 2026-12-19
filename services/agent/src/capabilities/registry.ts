@@ -13,6 +13,7 @@ import { CONNECTOR_SETUP_TOOLS } from "../connectors/setup.js";
 import { REMINDER_TOOLS } from "../reminders/tools.js";
 import { PACE_TOOLS } from "./pace.js";
 import { LIVE_TASK_TOOLS } from "./live-task.js";
+import { JOB_TOOLS } from "./jobs.js";
 import { whatsappTools } from "./whatsapp.js";
 import { disabledGroups, HOSTED_ALLOWED_GROUPS, isHostedProfile } from "./groups.js";
 import type { OnDemandMode } from "@companion/shared";
@@ -52,6 +53,7 @@ const builtins: ToolProvider = (s) => [
   ...machine(s),
   ...ASSISTANT_TOOLS,
   ...REMINDER_TOOLS,
+  ...JOB_TOOLS,
   ...PACE_TOOLS,
   ...LIVE_TASK_TOOLS,
   ...whatsappTools(),

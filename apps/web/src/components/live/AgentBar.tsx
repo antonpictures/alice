@@ -3,10 +3,12 @@
 import { useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Folder, ChevronDown, SlidersHorizontal, FolderOpen, Gauge } from "lucide-react";
-import { BUILTIN_PROVIDERS } from "@companion/harness/registry";
+import { BUILTIN_PROVIDERS, providerLineModel } from "@companion/harness/registry";
 import { allowedEfforts } from "@companion/harness/types";
 import { useLiveStore } from "@/lib/live/liveStore";
 import { setConversationFolder, setConversationModel, setConversationMode, recentFolders, cachedAgentMeta } from "@/lib/live/useLiveSession";
+import { useSelectedLine } from "@/lib/live/useCallLines";
+import { modelChoiceWrites } from "@/lib/live/castPick";
 import { useApiModeChoice } from "@/lib/live/useApiModeChoice";
 import { useUi } from "@/lib/uiStore";
 import { api } from "@/lib/api";
@@ -126,24 +128,30 @@ export function AgentBar() {
   );
 }
 
-/** The API model menu on its own (no effort pill), shared by the live bar and
- *  the lobby's chip row. */
+/** The model on screen: the selected Cast line's own brain, so picking a
+ *  character moves the model with the checkmark, else the API-mode default. */
 export function ApiModelPill() {
   const qc = useQueryClient();
   const { data: settings } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
   const { providerId, model: running } = useApiModeChoice();
-  const { data: models = [] } = useQuery({ queryKey: ["models", providerId], queryFn: () => api.models(providerId), enabled: !!providerId, retry: false });
+  const { line } = useSelectedLine();
+  const lineProvider = line?.provider || "";
+  const shownProvider = lineProvider || providerId;
+  const { data: models = [] } = useQuery({ queryKey: ["models", shownProvider], queryFn: () => api.models(shownProvider), enabled: !!shownProvider, retry: false });
   const save = useMutation({
     mutationFn: (b: Record<string, string>) => api.updateSettings(b),
     onSuccess: (s) => qc.setQueryData(["settings"], s),
     onError: () => toast("Couldn’t save that choice. Try again."),
   });
-  const picked = settings?.liveModel ?? "";
-  const model = models.find((m) => m.id === (picked || running));
+  const picked = lineProvider ? line?.model ?? "" : settings?.liveModel ?? "";
+  // A blank line model means that provider's own recommendation, not the
+  // default provider's model.
+  const recommended = lineProvider ? providerLineModel(lineProvider) : running;
+  const model = models.find((m) => m.id === (picked || recommended));
   return (
-    <PillMenu icon={AntIcon} title="Model" label={model?.display_name ?? (picked || running || "Recommended")}
+    <PillMenu icon={AntIcon} title="Model" label={model?.display_name ?? (picked || recommended || "Recommended")}
       items={[{ id: "", label: "Recommended" }, ...models.map((m) => ({ id: m.id, label: m.display_name }))]}
-      current={picked} onPick={(id) => save.mutate({ liveModel: id })}
+      current={picked} onPick={(id) => save.mutate(modelChoiceWrites(lineProvider ? line : undefined, id, settings?.callLines))}
       footer={<p className="px-2.5 pb-0.5 pt-1.5 text-caption text-faint">Applies from the next reply</p>} />
   );
 }

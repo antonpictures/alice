@@ -756,6 +756,12 @@ describe("what the header records", () => {
     expect(brainMeta(cfg({}), () => ({ provider: { id: "ollama" }, model: "qwen3", apiKey: null }) as never))
       .toEqual({ kind: "api", id: "ollama", model: "qwen3", effort: "" });
   });
+
+  it("names Computer Use's own pick, not Chat's, once it made one", () => {
+    const live = () => ({ provider: { id: "anthropic" }, model: "opus", apiKey: "k", effort: "high" }) as never;
+    expect(brainMeta(cfg({ providerId: "ollama", model: "qwen3", effort: "low" }), live))
+      .toEqual({ kind: "api", id: "ollama", model: "qwen3", effort: "low" });
+  });
 });
 
 describe("what a Flow turn reports to main", () => {

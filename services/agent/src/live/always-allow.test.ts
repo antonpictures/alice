@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { mergeAlwaysAllowed, parseAlwaysAllowed, parseDefaultAllow } from "./always-allow.js";
+import { broadestAllow, mergeAlwaysAllowed, parseAlwaysAllowed, parseDefaultAllow } from "./always-allow.js";
 
 test("parseAlwaysAllowed: stored array, and junk reads as nothing remembered", () => {
   expect(parseAlwaysAllowed(undefined)).toEqual([]);
@@ -28,4 +28,14 @@ test("parseDefaultAllow: only an explicit \"1\" turns the standing default on", 
   expect(parseDefaultAllow("")).toBe(false);
   expect(parseDefaultAllow("true")).toBe(false);
   expect(parseDefaultAllow(" 1")).toBe(false);
+});
+
+test("broadestAllow: the widest yes first, so an ask stops repeating", () => {
+  const opts = [{ id: "once", kind: "allow_once" }, { id: "always", kind: "allow_always" }, { id: "no", kind: "reject_once" }];
+  expect(broadestAllow(opts)).toBe("always");
+  // No allow_always offered: any non-reject yes.
+  expect(broadestAllow([{ id: "no", kind: "reject_once" }, { id: "yes", kind: "allow_once" }])).toBe("yes");
+  // Nothing to say yes to: no auto-answer, the person is asked.
+  expect(broadestAllow([{ id: "no", kind: "reject_once" }, { id: "never", kind: "reject_always" }])).toBe("");
+  expect(broadestAllow([])).toBe("");
 });

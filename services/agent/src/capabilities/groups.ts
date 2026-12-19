@@ -15,6 +15,7 @@ export const GROUPS = {
   web: { name: "Web research", icon: "globe", description: "Imperial Daily's own web search and reading, with sources" },
   text: { name: "Text", icon: "type", description: "Types at your cursor and reads selections" },
   assistant: { name: "Assistant", icon: "sparkles", description: "Plans, remembers facts and sees what a call shares" },
+  jobs: { name: "Jobs", icon: "briefcase", description: "Takes a job by voice: adds, runs, lists and stops this line's jobs" },
   reminders: { name: "Reminders", icon: "alarm", description: "Timers and reminders, even offline" },
   whatsapp: { name: "WhatsApp", icon: "message-circle", description: "Reads and sends WhatsApp messages through the linked session on this Mac", needs: "Needs wacli linked on this Mac" },
   shell: { name: "Shell", icon: "terminal", description: "Imperial Daily's own command runner", needs: "Needs the desktop app" },

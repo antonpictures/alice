@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>kokoro bench</title>
+<body style="font: 14px monospace; white-space: pre">loading…</body>
+<script type="module">
+const body = document.body;
+const log = (s) => { body.textContent += "\n" + s; };
+try {
+  const { KokoroTTS } = await import("https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm");
+  const t0 = performance.now();
+  const tts = await KokoroTTS.from_pretrained("onnx-community/Kokoro-82M-v1.0-ONNX", {
+    device: (navigator.gpu ? "webgpu" : "wasm"), dtype: (navigator.gpu ? "fp32" : "q8"),
+    progress_callback: (p) => { if (p.status === "progress") body.textContent = `loading ${p.file} ${Math.round(p.progress)}%`; },
+  });
+  const load = performance.now() - t0;
+  const run = async () => {
+    const s = performance.now();
+    const a = await tts.generate("Are we picking up tonight?", { voice: "af_heart" });
+    return { ms: Math.round(performance.now() - s), audio: +(a.audio.length / a.sampling_rate).toFixed(2) };
+  };
+  await run(); // warm
+  const runs = [];
+  for (let i = 0; i < 3; i++) runs.push(await run());
+  body.textContent = "DONE " + JSON.stringify({ device: navigator.gpu ? "webgpu" : "wasm", load: Math.round(load), runs });
+} catch (e) {
+  body.textContent = "ERR " + e;
+}
+</script>

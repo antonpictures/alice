@@ -62,6 +62,20 @@ test("memoryHeader lists recent kept facts, nothing invented; empty when none", 
   expect(header).toContain("[person]");
 });
 
+test("memoryHeader anchors time and omits things and expired claims", async () => {
+  const { appendFacts } = await import("@companion/db");
+  const { memoryHeader } = await import("./recall.js");
+  const old = "2026-01-01T00:00:00.000Z";
+  appendFacts([
+    { kind: "person", text: "Jade is jade.syret on Instagram." },
+    { kind: "fact", text: "The owner is travelling to Rome next week.", at: old, validTo: "2026-01-08T00:00:00.000Z" },
+  ]);
+  const header = memoryHeader();
+  expect(header).toContain("Today:");
+  expect(header).toContain("Jade is jade.syret on Instagram.");
+  expect(header).not.toContain("travelling to Rome");
+});
+
 test("remember that name picks up the name and handle said a turn earlier", async () => {
   const { personRememberTarget } = await import("./recall.js");
   const recent = ["read the comments again -- her name is alva -- @alvainga 2,415 likes"];

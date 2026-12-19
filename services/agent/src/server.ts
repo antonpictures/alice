@@ -107,6 +107,13 @@ const { reminders } = await import("./reminders/tools.js");
 app.route("/reminders", reminderRoutes);
 void reminders.start();
 
+// Bots: schedules and queued runs fire here, and the runs' sessions live here,
+// so answering or stopping one is an agent route. The web app keeps the CRUD.
+const { botRoutes } = await import("./bots/routes.js");
+const { startBotScheduler } = await import("./bots/scheduler.js");
+app.route("/bots", botRoutes);
+startBotScheduler();
+
 const port = Number(process.env.AGENT_PORT ?? 8787);
 // Bind loopback ONLY. The agent has no business on the LAN: the desktop renderer
 // reaches it over localhost, and the web app's proxy routes reach it over localhost

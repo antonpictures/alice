@@ -87,7 +87,7 @@ describe("deriveFailure", () => {
   it("says the exact fix for what /dev/input showed, and keeps the generic one when it is unknown", () => {
     const stopped = { ...HEALTHY, platform: "linux", hookError: "permission denied" };
     const missing = deriveFailure({ ...stopped, inputAccess: "not_in_group" });
-    expect(missing?.title).toBe("Flow can't read your keyboard");
+    expect(missing?.title).toBe("Computer Use can't read your keyboard");
     expect(missing?.detail).toContain("`sudo usermod -aG input $USER`");
     const relogin = deriveFailure({ ...stopped, inputAccess: "needs_relogin" });
     expect(relogin?.detail).toMatch(/Sign out and back in/);
@@ -221,7 +221,7 @@ describe("keyListenerNote", () => {
   });
   it("names the mode whose screen it is on, and neither on a shared one", () => {
     const stopped = { hookError: "it died", wayland: false };
-    expect(keyListenerNote(stopped, "flow")).toMatch(/^Flow's key listener/);
+    expect(keyListenerNote(stopped, "flow")).toMatch(/^Computer Use's key listener/);
     expect(keyListenerNote(stopped, "dictate")).toMatch(/^Dictate's key listener/);
     expect(keyListenerNote(stopped, "shared")).toMatch(/^Imperial Daily's key listener/);
     expect(keyListenerNote({ hookError: null, wayland: true }, "dictate")).not.toMatch(/Flow/);
@@ -244,7 +244,7 @@ describe("addonProblem", () => {
       const { title, detail } = addonProblem(packaged, "dictate");
       expect(`${title} ${detail}`).not.toMatch(/Flow/);
       expect(title).toMatch(/^Dictate/);
-      expect(addonProblem(packaged, "flow").title).toMatch(/^Flow/);
+      expect(addonProblem(packaged, "flow").title).toMatch(/^Computer Use/);
       expect(addonProblem(packaged, "shared").title).toMatch(/^Imperial Daily/);
     }
   });

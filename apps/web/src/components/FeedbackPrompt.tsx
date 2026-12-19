@@ -117,7 +117,7 @@ export function FeedbackPrompt({ hold }: { hold: boolean }) {
                       {phase === "why" ? "What went wrong?" : nps ? "How likely are you to recommend Imperial Daily to a friend?" : "How was that?"}
                     </p>
                     {phase === "ask" && !nps && (
-                      <p className="break-words text-label text-muted-foreground">{offer.surface === "flow" ? "Your last Flow session" : "Your last call"}</p>
+                      <p className="break-words text-label text-muted-foreground">{offer.surface === "flow" ? "Your last Computer Use session" : "Your last call"}</p>
                     )}
                   </div>
                   <Button variant="ghost" size="sm" icon aria-label="Dismiss" onClick={() => act({ t: "dismiss" })}><X /></Button>

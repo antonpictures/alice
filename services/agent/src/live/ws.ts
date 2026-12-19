@@ -100,7 +100,14 @@ export function attachLiveWs(server: Server): WebSocketServer {
         return;
       }
       if (identity.kind === "anon" || identity.kind === "google") trackCall(identity.kind, ws);
-      void new LiveSession(ws, chatId, languageSchema.safeParse(url.searchParams.get("lang")).data, url.searchParams.get("device") === "1", identity).start();
+      // A bot run names its own inference pick on the URL. It applies to this
+      // session only; the saved default in Settings is never rewritten.
+      const pick = url.searchParams.get("bot") === "1" ? {
+        providerId: url.searchParams.get("provider") ?? undefined,
+        model: url.searchParams.get("model") ?? undefined,
+        effort: url.searchParams.get("effort") ?? undefined,
+      } : undefined;
+      void new LiveSession(ws, chatId, languageSchema.safeParse(url.searchParams.get("lang")).data, url.searchParams.get("device") === "1", identity, pick).start();
     });
   });
   return wss;

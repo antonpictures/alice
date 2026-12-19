@@ -70,7 +70,7 @@ export function sameKey(a: string, b: string): boolean {
   return !!x && !!y && x[1] === y[1] && (!x[2] || !y[2] || x[2] === y[2]);
 }
 
-const API_BRAIN: FlowBrain = { kind: "api", agentId: "", agentModel: "", agentEffort: "" };
+const API_BRAIN: FlowBrain = { kind: "api", agentId: "", agentModel: "", agentEffort: "", providerId: "", model: "", effort: "" };
 
 /** The settings.json keys (packages/db) that say who answers by default: a
  *  coding agent's id, or none for the API key set in Settings > Models. New
@@ -80,7 +80,7 @@ export type DefaultBrainSettings = { defaultAgent?: string; defaultAgentModel?: 
 
 /** Who answers by default. An id this build does not know answers with the API key. */
 export const defaultBrain = (s: DefaultBrainSettings): FlowBrain =>
-  isAgentId(s.defaultAgent) ? { kind: "acp", agentId: s.defaultAgent, agentModel: s.defaultAgentModel ?? "", agentEffort: s.defaultAgentEffort ?? "" } : API_BRAIN;
+  isAgentId(s.defaultAgent) ? { kind: "acp", agentId: s.defaultAgent, agentModel: s.defaultAgentModel ?? "", agentEffort: s.defaultAgentEffort ?? "", providerId: "", model: "", effort: "" } : API_BRAIN;
 
 /** The default as the settings that hold it. */
 export const defaultBrainSettings = (b: FlowBrain): Required<DefaultBrainSettings> =>

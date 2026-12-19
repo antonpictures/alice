@@ -1,0 +1,16 @@
+{
+  "metadata": {
+    "soundFile": "/Users/ioanganton/Music/Imperial Daily/scratch/lipsync-demo/corpus/03.wav",
+    "duration": 1.21
+  },
+  "mouthCues": [
+    { "start": 0.00, "end": 0.04, "value": "X" },
+    { "start": 0.04, "end": 0.24, "value": "F" },
+    { "start": 0.24, "end": 0.31, "value": "B" },
+    { "start": 0.31, "end": 0.38, "value": "G" },
+    { "start": 0.38, "end": 0.52, "value": "D" },
+    { "start": 0.52, "end": 0.66, "value": "E" },
+    { "start": 0.66, "end": 1.01, "value": "F" },
+    { "start": 1.01, "end": 1.21, "value": "X" }
+  ]
+}

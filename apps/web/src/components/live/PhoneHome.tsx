@@ -21,7 +21,6 @@ import { OpenLiveMark } from "@/components/OpenLiveMark";
 import { AgentSelect } from "./AgentControls";
 import { HomeModelPill } from "./AgentBar";
 import { CallRow } from "./CallRow";
-import { BotsPanel } from "@/components/bots/BotsPanel";
 import { CharacterTicker } from "./CharacterTicker";
 import { isHosted } from "@/lib/hosted";
 import { isDesktop } from "@/lib/platform";
@@ -258,8 +257,6 @@ export function PhoneHome({ version, onNewCall, onOpenSettings }: {
           </div>
         )}
       </section>
-
-      <BotsPanel />
 
       {/* Recents: every call, the way a phone lists them. New Call is the row
           above this list, so pressing ↑ Enter dials and ↓ Enter resumes. */}

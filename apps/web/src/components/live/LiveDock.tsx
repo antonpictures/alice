@@ -31,7 +31,7 @@ import { ScreenPicker } from "./ScreenPicker";
 import { openliveBridge, setPanelCmdHandler } from "@/lib/live/panelBridge";
 import { useHydrated } from "@/lib/useHydrated";
 import { flattenHistory } from "@/lib/historyList";
-import { recentsTitle } from "@/lib/live/recents";
+import { appFirst, recentsTitle } from "@/lib/live/recents";
 import { dialHistoryChat } from "@/lib/live/resumeHistory";
 import { useHistoryOverrides } from "@/lib/historyOverrides";
 import { usePendingDeletes } from "@/lib/deferredDelete";
@@ -295,7 +295,6 @@ function CallStage({ readiness, error, onCall, onOpenSettings, onExit, line, onL
  *  conversation. Same rows, filter and hidden-session rules as Chat's home, so
  *  the two lists never disagree. */
 function StageRecents() {
-  const filter = useUi((s) => s.sessionsFilter);
   const hiddenExternal = useUi((s) => s.hiddenExternal);
   const titles = useHistoryOverrides((st) => st.titles);
   const pendingDeletes = usePendingDeletes((st) => st.keys);
@@ -303,12 +302,13 @@ function StageRecents() {
   const { data: workspaces = [] } = useQuery({ queryKey: ["history", "v2"], queryFn: () => api.history() });
   const [limit, setLimit] = useState(3);
   const hidden = useMemo(() => new Set(hiddenExternal), [hiddenExternal]);
-  // flattenHistory is newest first, so the first rows are the latest calls.
-  const rows = useMemo(() => flattenHistory(workspaces).filter(({ chat }) =>
+  // flattenHistory is newest first, and appFirst keeps Imperial Daily's own
+  // threads above the agents' CLI sessions, so the first rows are the latest
+  // calls made here.
+  const rows = useMemo(() => appFirst(flattenHistory(workspaces).filter(({ chat }) =>
     !pendingDeletes.has(`chat:${chat.id}`)
-    && (filter === "all" || chat.source !== "external")
     && !(chat.source === "external" && hidden.has(`${chat.agentId ?? ""}:${chat.resumeSessionId ?? chat.id}`)),
-  ), [workspaces, pendingDeletes, filter, hidden]);
+  )), [workspaces, pendingDeletes, hidden]);
   if (!rows.length) return null;
   const now = new Date();
   return (

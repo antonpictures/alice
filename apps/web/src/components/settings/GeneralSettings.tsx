@@ -72,7 +72,7 @@ function LoginItemToggle() {
   // Settle on what the OS reports back: it can refuse (macOS approval, a policy).
   const flip = () => { const next = !on; setOn(next); void desk().loginItem?.(next).then(setOn).catch(() => setOn(!next)); };
   return (
-    <ListRow asLabel label="Open at login" detail="Starts in the background" info="Starts in the background when you log in, so Flow is ready without opening a window.">
+    <ListRow asLabel label="Open at login" detail="Starts in the background" info="Starts in the background when you log in, so Computer Use is ready without opening a window.">
       <Switch on={on} onFlip={flip} />
     </ListRow>
   );
@@ -265,7 +265,7 @@ function TypingAtCursor() {
         </ListRow>
         <div id="set-general-clipboard">
           <ListRow label="Put my clipboard back" detail={insertion.restoreClipboard ? "After every paste" : "Pasted text stays on it"} asLabel
-            info="A paste goes through the clipboard. On, what you had copied comes back right after. Off, what Comp use typed stays there to paste again.">
+            info="A paste goes through the clipboard. On, what you had copied comes back right after. Off, what Computer Use typed stays there to paste again.">
             <Switch on={insertion.restoreClipboard} onFlip={() => save({ insertion: { restoreClipboard: !insertion.restoreClipboard } })} />
           </ListRow>
         </div>
@@ -391,7 +391,7 @@ export function GeneralSettings() {
       )}
 
       {!hosted && (
-        <Section id="set-general-typing" title="Typing at cursor" desc="How Comp use puts text in other apps.">
+        <Section id="set-general-typing" title="Typing at cursor" desc="How Computer Use puts text in other apps.">
           <TypingAtCursor />
         </Section>
       )}

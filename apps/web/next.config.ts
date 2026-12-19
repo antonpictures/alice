@@ -34,7 +34,7 @@ const HOSTED = process.env.NEXT_PUBLIC_PROFILE?.trim() === "hosted";
 const GOOGLE = "https://accounts.google.com";
 const CSP = [
   "default-src 'self'",
-  "img-src 'self' data: blob:",
+  "img-src 'self' data: blob: https://raw.githubusercontent.com",
   "media-src 'self' blob:",
   `connect-src 'self' blob: data: ${LOOPBACK_WS} ${LIVE_WS} ${MODEL_HOSTS}${HOSTED ? ` ${GOOGLE}` : ""}`,
   "worker-src 'self' blob:",
@@ -42,7 +42,7 @@ const CSP = [
   HOSTED ? `frame-src ${GOOGLE}` : "frame-src 'none'",
   "style-src 'self' 'unsafe-inline'",
   // onnxruntime-web + vad-web load their wasm-loader scripts from jsdelivr.
-  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${DEV_EVAL} blob: https://cdn.jsdelivr.net${HOSTED ? ` ${GOOGLE}` : ""}`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${DEV_EVAL} blob: https://cdn.jsdelivr.net https://cdnjs.cloudflare.com${HOSTED ? ` ${GOOGLE}` : ""}`,
 ].join("; ");
 
 const config: NextConfig = {

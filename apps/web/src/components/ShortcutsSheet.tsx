@@ -37,7 +37,6 @@ const CALL_GROUPS: Group[] = [
     { label: "Camera on / off", keys: ["C"] },
     { label: "Share screen", keys: ["S"] },
     { label: "Activity panel", keys: ["T"] },
-    { label: "Conversations", keys: ["H"] },
     { label: "End call", keys: [MOD, "E"] },
   ] },
 ];
@@ -96,7 +95,7 @@ function Groups() {
   const caps = (k: string) => hotkeyKeys(k, desktopPlatform);
   const twice = (k: string) => [...caps(k), ...caps(k)];
   const anyApp: Group[] = isDesktop && live && config ? [
-    { title: "Flow, from any app", rows: [{ label: "Double-tap to open, again to close", keys: twice(live.flow) }] },
+    { title: "Computer Use, from any app", rows: [{ label: "Double-tap to open, again to close", keys: twice(live.flow) }] },
   ] : [];
   // Push to talk's key works in Flow, Dictate and a call alike, wherever the key listener runs.
   const talking: Group = { title: "Talking", note: config?.talk.mode === "ptt" ? undefined : "Holding a key to talk needs How you talk set to Push to talk, in Settings > General.", rows: [

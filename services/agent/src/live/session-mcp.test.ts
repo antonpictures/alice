@@ -132,7 +132,7 @@ function connect(chatId: string, agentId: string | null = "codex", resumeSession
   return { ws, say, done, started };
 }
 
-const CALL_TOOLS = "delegate, update_todos, remember, forget, publish_file, make_document, look, clipboard_read, clipboard_write, open_url, list_dir, read_file, write_file, edit_file, delete_path, move_path, make_dir, run_command, run_shell, skill_list, skill_read, skill_match, skill_resource, bring_character, set_timer, remind, list_reminders, cancel_reminder, whatsapp_sync, whatsapp_chats, whatsapp_messages, whatsapp_send, whatsapp_send_file, find_files, list_edits, undo_edit, save_skill, list_connectors, add_connector, connector_sign_in, reconnect_connector";
+const CALL_TOOLS = "delegate, update_todos, remember, forget, publish_file, make_document, look, clipboard_read, clipboard_write, open_url, list_dir, read_file, write_file, edit_file, delete_path, move_path, make_dir, run_command, run_shell, skill_list, skill_read, skill_match, skill_resource, bring_character, set_timer, remind, list_reminders, cancel_reminder, add_job, run_job, list_jobs, stop_job, whatsapp_sync, whatsapp_chats, whatsapp_messages, whatsapp_send, whatsapp_send_file, find_files, list_edits, undo_edit, save_skill, list_connectors, add_connector, connector_sign_in, reconnect_connector";
 
 test("a coding agent in a call uses look, the clipboard and remember as the built-in brain does", async () => {
   const prompts = await stubAgent();
@@ -143,7 +143,7 @@ test("a coding agent in a call uses look, the clipboard and remember as the buil
   await done();
 
   expect(prompts()[0]!.server).toBe("openlive");
-  expect(readFileSync(join(dir, "prompts.jsonl"), "utf8")).toContain('{"reads":["delegate","look","clipboard_read","list_dir","read_file","skill_list","skill_read","skill_match","skill_resource","list_reminders","whatsapp_chats","whatsapp_messages","find_files","list_edits","list_connectors"]}');
+  expect(readFileSync(join(dir, "prompts.jsonl"), "utf8")).toContain('{"reads":["delegate","look","clipboard_read","list_dir","read_file","skill_list","skill_read","skill_match","skill_resource","list_reminders","list_jobs","whatsapp_chats","whatsapp_messages","find_files","list_edits","list_connectors"]}');
   expect(prompts()[0]!.text).toContain(`a server called "openlive": ${CALL_TOOLS}.`);
   expect(ws.sent.find((m) => m.t === "tool_bridge")).toMatchObject({ op: "clipboard_write", arg: "copied", turn: 7 });
   expect(ws.sent.some((m) => m.t === "need_frame")).toBe(true);

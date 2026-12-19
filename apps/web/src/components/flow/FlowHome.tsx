@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
-import { ImageIcon, Loader2, MoreHorizontal, Search, Settings2 } from "lucide-react";
+import { ImageIcon, Loader2, MoreHorizontal, Search } from "lucide-react";
 import { menuItem, menuPanel, useMenu, Button, Tooltip, Input, Chip, pill, Checkbox, groupLabel, ConfirmButton, Badge, dotTone } from "@/components/ui";
 import { OpenLiveOrb } from "@/components/OpenLiveOrb";
 import { useFlowConfig, type FlowConfigPatch } from "@/lib/flow/useFlowConfig";
@@ -15,7 +15,7 @@ import { useAnswerLine, useDefaultBrain } from "@/components/settings/WhoAnswers
 import {
   deleteWithUndo, refreshFlowSessions, renameFlowSession, sessionLine, useFlowSessionPages, pendingSessionKey, type FlowSessionSummary,
 } from "@/lib/flow/sessions";
-import { flowBridge, type FlowCapabilities } from "@/lib/flow/bridge";
+import type { FlowCapabilities } from "@/lib/flow/bridge";
 import { usePendingDeletes } from "@/lib/deferredDelete";
 import { desktopPlatform } from "@/lib/platform";
 import { keyName, liveKeys } from "@/lib/flow/hotkey";
@@ -28,7 +28,6 @@ import { inputFix } from "@/lib/flow/failure";
 import { GrantPills, missingGrants } from "./GrantPills";
 import { VoiceModelsCard } from "./VoiceModelsCard";
 import { modeCopy } from "./ModeSwitch";
-import { PowerPill } from "./PowerPill";
 import { FlowSessionModal, RenameInput, RUNNING_TIP } from "./FlowSessionModal";
 import { cn } from "@/lib/cn";
 import { AgentIcon } from "@/components/live/AgentIcon";
@@ -54,7 +53,6 @@ export function FlowHome({ sessionId, onOpen, caps, onRetry }: {
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const { fade } = useMotionTokens();
-  const openSettingsTab = useUi((s) => s.openSettingsTab);
   const settingsOpen = useUi((s) => s.settingsOpen);
 
   useEffect(() => {
@@ -115,7 +113,6 @@ export function FlowHome({ sessionId, onOpen, caps, onRetry }: {
           <h1 className="text-display font-semibold tracking-tight">Computer Use</h1>
           <p className="text-callout leading-relaxed text-muted-foreground">{modeCopy("flow").tagline}</p>
         </div>
-        {caps && !caps.addonError && <PowerPill name="Flow" tour="flow-power" on={caps.armed} onFlip={() => flowBridge()?.setArmed(!caps.armed)} />}
         <div className="flex max-w-full flex-wrap items-center justify-center gap-2">
           <BrainChip config={config} />
           {missing.length ? <GrantPills mode="flow" tour="flow-status" missing={missing} refresh={onRetry} /> : caps?.armed && !caps.addonError && (
@@ -132,9 +129,6 @@ export function FlowHome({ sessionId, onOpen, caps, onRetry }: {
               </span>
             </Tooltip>
           )}
-          <ChipButton onClick={() => openSettingsTab("flow")} tip="Flow settings" className="aspect-square justify-center px-0">
-            <Settings2 aria-hidden /><span className="sr-only">Flow settings</span>
-          </ChipButton>
         </div>
         {hookError && (inputFix(caps?.inputAccess)
           ? <InputAccessFix access={caps?.inputAccess} launchPath={caps?.launchPath} onRetry={onRetry} />
@@ -178,10 +172,10 @@ export function FlowHome({ sessionId, onOpen, caps, onRetry }: {
         <div className="openlive-scroll -mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 pb-8">
         <AnimatePresence mode="wait" initial={false}>
         <motion.div key={shown} {...CROSSFADE} transition={fade} className="flex flex-col">
-        {error && <Empty>Couldn&rsquo;t read Flow&rsquo;s history.</Empty>}
+        {error && <Empty>Couldn&rsquo;t read Computer Use&rsquo;s history.</Empty>}
         {!error && isLoading && <Empty>Looking&hellip;</Empty>}
         {!error && !isLoading && !sessions.length && (
-          <Empty>{shown ? `Nothing matching \u201c${shown}\u201d.` : `Nothing yet. ${caps?.armed === false ? "Turn Flow on, then double-tap" : "Double-tap"} ${flowKey} and say something.`}</Empty>
+          <Empty>{shown ? `Nothing matching \u201c${shown}\u201d.` : `Nothing yet. ${caps?.armed === false ? "Turn Computer Use on, then double-tap" : "Double-tap"} ${flowKey} and say something.`}</Empty>
         )}
         <AnimatePresence>
         {groups.flatMap((g) => [
@@ -252,7 +246,7 @@ function BrainChip({ config }: { config: ReturnType<typeof useFlowConfig>["confi
   const { settings } = useDefaultBrain();
   const line = useAnswerLine(config && settings ? flowBrain(config, settings) : null);
   return (
-    <ChipButton tour="flow-brain" onClick={() => openSettingsTab("flow", { anchor: "set-flow-brain" })} tip="Who answers in Flow">
+    <ChipButton tour="flow-brain" onClick={() => openSettingsTab("flow", { anchor: "set-flow-brain" })} tip="Who answers in Computer Use">
       {line.agent ? <AgentIcon id={line.agent} /> : <OpenLiveOrb size={12} />}
       <span className="min-w-0 truncate">{line.ready === false ? `${line.name} \u00b7 ${line.detail}` : line.name}</span>
       {line.ready !== null && <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", dotTone(line.ready ? "success" : "arc"))} />}
@@ -272,7 +266,7 @@ function BrainSetup({ config, save }: { config: ReturnType<typeof useFlowConfig>
   return (
     <div role="group" aria-label="Who answers" className="flex flex-col gap-2 rounded-lg bg-card px-4 py-3 text-left shadow-card">
       <span className="break-words text-body font-medium">Nothing is set to answer yet</span>
-      <span className="break-words text-label text-muted-strong">Flow needs your API key, or a coding agent to answer.</span>
+      <span className="break-words text-label text-muted-strong">Computer Use needs your API key, or a coding agent to answer.</span>
       <div className="flex flex-wrap items-center gap-2">
         {agent && <Button variant="primary" size="sm" onClick={() => (config?.brain.override ? save({ brain: own }) : pick(own))}>Use {agent.label}</Button>}
         <Button variant={agent ? "secondary" : "primary"} size="sm" onClick={() => openSettingsTab("models", { anchor: "set-models-provider" })}>Add an API key</Button>

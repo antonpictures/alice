@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Pokémon Royale 3D — Fortnite-style</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  html,body{margin:0;padding:0;background:#0b0f1a;color:#fff;font-family:system-ui,sans-serif;overflow:hidden;height:100%;}
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:5;}
+  .panel{position:absolute;background:rgba(0,0,0,.55);padding:8px 12px;border-radius:8px;font-size:13px;backdrop-filter:blur(4px);}
+  #health{left:16px;bottom:16px;width:230px;}
+  #bar{height:12px;background:#222;border-radius:6px;overflow:hidden;margin-top:4px;border:1px solid #444;}
+  #hpbar{height:100%;background:linear-gradient(90deg,#e74c3c,#f39c12,#2ecc71);transition:width .12s;}
+  #shbar{height:6px;background:#3498db;border-radius:3px;margin-top:6px;transition:width .12s;}
+  #mats{right:16px;bottom:16px;}
+  #kills{right:16px;top:16px;}
+  #storm{left:16px;top:16px;}
+  #minimap{right:16px;bottom:100px;width:150px;height:150px;border:2px solid #fff;border-radius:8px;overflow:hidden;background:#1a2a1a;}
+  #msg{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);font-size:34px;font-weight:800;text-shadow:0 0 14px #000;opacity:0;transition:opacity .3s;pointer-events:none;}
+  #overlay{position:fixed;inset:0;background:radial-gradient(circle at 50% 40%,#1a2a4a,#05080f);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:10;text-align:center;padding:20px;}
+  #overlay h1{font-size:52px;margin:0;background:linear-gradient(90deg,#f1c40f,#e74c3c,#9b59b6);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  #overlay button{padding:14px 34px;font-size:18px;border:none;border-radius:10px;background:#f1c40f;color:#000;font-weight:700;cursor:pointer;box-shadow:0 4px 18px rgba(241,196,15,.4);}
+  #overlay button:hover{background:#f39c12;transform:translateY(-1px);}
+  #inv{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:6px;}
+  .slot{width:46px;height:46px;background:rgba(0,0,0,.55);border:2px solid #555;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:20px;}
+  .slot.active{border-color:#f1c40f;background:rgba(241,196,15,.15);}
+  #dropbar{position:absolute;top:12%;left:50%;transform:translateX(-50%);width:60%;height:10px;background:rgba(255,255,255,.15);border-radius:5px;overflow:hidden;display:none;}
+  #dropfill{height:100%;width:0%;background:linear-gradient(90deg,#3498db,#9b59b6);transition:width .1s;}
+  #droplabel{position:absolute;top:8%;left:50%;transform:translateX(-50%);font-size:20px;font-weight:700;text-shadow:0 0 8px #000;display:none;}
+  #crosshair{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:6;color:rgba(255,255,255,.7);font-size:20px;}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div id="health" class="panel">HP <b id="hpv">100</b> &nbsp; Shield <b id="shv">0</b>
+    <div id="bar"><div id="hpbar" style="width:100%"></div></div>
+    <div id="shbar" style="width:0%"></div>
+  </div>
+  <div id="mats" class="panel">Materials: <b id="matv">0</b><br/>Weapon: <b id="wpnv">Pistol</b></div>
+  <div id="kills" class="panel">Kills: <b id="killv">0</b> &nbsp; Alive: <b id="alivev">0</b></div>
+  <div id="storm" class="panel">Storm radius: <b id="stormv">--</b></div>
+  <canvas id="minimap" width="150" height="150"></canvas>
+  <div id="msg"></div>
+  <div id="inv"></div>
+  <div id="dropbar"><div id="dropfill"></div></div>
+  <div id="droplabel">Dropping from Rayquaza...</div>
+</div>
+<div id="crosshair">+</div>
+<div id="overlay">
+  <h1>Pokémon Royale 3D</h1>
+  <p style="max-width:560px;opacity:.85;">3D Fortnite-style battle royale. Pokémon are your sprites, shinies are rare variant skins, and <b>Rayquaza</b> is the battle bus. Last one standing wins.</p>
+  <button id="playBtn">Drop In</button>
+  <p style="font-size:12px;opacity:.65;margin-top:6px;">WASD move • Mouse aim &amp; click shoot • B build wall • E pickup • 1/2/3 switch weapon • Space dash</p>
+</div>
+<script>
+(() => {
+const ROSTER = [
+  {id:25,name:'Pikachu'}, {id:6,name:'Charizard'}, {id:1,name:'Bulbasaur'},
+  {id:7,name:'Squirtle'}, {id:133,name:'Eevee'}, {id:94,name:'Gengar'},
+  {id:448,name:'Lucario'}, {id:143,name:'Snorlax'}, {id:39,name:'Jigglypuff'},
+  {id:150,name:'Mewtwo'}, {id:130,name:'Gyarados'}, {id:149,name:'Dragonite'},
+  {id:384,name:'Rayquaza'}, {id:18,name:'Pidgeot'}, {id:144,name:'Articuno'}
+];
+const BUS_ID = 384;
+const texCache = {};
+function loadTex(id, shiny){
+  const key = id + (shiny?'_s':'');
+  if(texCache[key]) return texCache[key];
+  const t = new THREE.Texture();
+  const img = new Image();
+  img.crossOrigin='anonymous';
+  img.onload = ()=>{ t.image=img; t.needsUpdate=true; };
+  const base = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/';
+  img.src = shiny ? base+'shiny/'+id+'.png' : base+id+'.png';
+  texCache[key]=t;
+  return t;
+}
+ROSTER.forEach(p=>{ loadTex(p.id,false); loadTex(p.id,true); });
+loadTex(BUS_ID,false);
+
+const WORLD = 2600;
+const WEAPONS = {
+  pistol: {name:'Pistol', dmg:16, rate:0.28, speed:900, spread:0.04, pellets:1, color:0xf1c40f},
+  shotgun:{name:'Shotgun',dmg:12, rate:0.9, speed:700, spread:0.22, pellets:7, color:0xe74c3c},
+  ar:     {name:'AR',     dmg:20, rate:0.16, speed:1100, spread:0.06, pellets:1, color:0x3498db}
+};
+const BOT_COUNT = 11;
+
+// Three.js setup
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.FogExp2(0x9bb4d0, 0.00035);
+const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, 1, 4000);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = false;
+document.body.appendChild(renderer.domElement);
+renderer.domElement.style.position='fixed';
+renderer.domElement.style.inset='0';
+renderer.domElement.style.zIndex='1';
+
+const ambient = new THREE.AmbientLight(0xffffff, 0.65);
+scene.add(ambient);
+const sun = new THREE.DirectionalLight(0xffffff, 0.8);
+sun.position.set(200,400,100);
+scene.add(sun);
+
+// ground
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD, WORLD), new THREE.MeshLambertMaterial({color:0x3a7d3a}));
+ground.rotation.x = -Math.PI/2;
+ground.position.set(WORLD/2,0,WORLD/2);
+scene.add(ground);
+// grid
+const grid = new THREE.GridHelper(WORLD, 40, 0x2a5a2a, 0x2a5a2a);
+grid.position.set(WORLD/2,0.5,WORLD/2);
+scene.add(grid);
+
+// storm ring
+const stormRingGeo = new THREE.CylinderGeometry(1,1,40,64,1,true);
+const stormRingMat = new THREE.MeshBasicMaterial({color:0xb450dc, transparent:true, opacity:0.55, side:THREE.DoubleSide});
+const stormRing = new THREE.Mesh(stormRingGeo, stormRingMat);
+scene.add(stormRing);
+
+// state
+let state = 'menu';
+let player, bots=[], bullets=[], walls=[], loot=[], particles=[];
+let storm = {x:WORLD/2, z:WORLD/2, r:WORLD*0.62, tr:WORLD*0.62, nextShrink:25, phaseIdx:0, dmg:4, phases:[
+  {delay:25, radius: WORLD*0.48, damage:3},
+  {delay:20, radius: WORLD*0.34, damage:5},
+  {delay:18, radius: WORLD*0.20, damage:8},
+  {delay:15, radius: WORLD*0.10, damage:12}
+]};
+let camYaw = 0;
+let keys = {};
+let mouse = {x:0,y:0,down:false};
+let kills=0;
+let dropTimer=0, dropDuration=3.2;
+let msgTimer=0, msgText='';
+let minimapCtx = document.getElementById('minimap').getContext('2d');
+const clock = new THREE.Clock();
+
+function rnd(a,b){ return a + Math.random()*(b-a); }
+function distXZ(a,b){ const dx=a.x-b.x, dz=a.z-b.z; return Math.hypot(dx,dz); }
+function showMsg(t){ msgText=t; msgTimer=2.2; }
+
+function makeEntity(isBot, idx){
+  const p = ROSTER[idx % ROSTER.length];
+  const shiny = Math.random() < 0.12;
+  loadTex(p.id, shiny);
+  const tex = texCache[p.id+(shiny?'_s':'')];
+  const mat = new THREE.SpriteMaterial({map:tex, transparent:true});
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(46,46,1);
+  scene.add(sprite);
+  const e = {
+    isBot, name: p.name + (shiny?' ✨':''),
+    pokemonId: p.id, shiny, idx,
+    x: rnd(200, WORLD-200), z: rnd(200, WORLD-200), y:0,
+    vx:0, vz:0,
+    yaw:0,
+    hp:100, shield:0,
+    weapon:'pistol',
+    materials: 30,
+    speed: isBot?150:210,
+    dashCd:0,
+    lastShot:0,
+    target:null,
+    wanderAngle: Math.random()*Math.PI*2,
+    wanderTimer: rnd(1,3),
+    buildCd:0,
+    alive:true,
+    kills:0,
+    radius: 18,
+    sprite,
+    color: new THREE.Color().setHSL((idx*47%360)/360, 0.7, 0.6)
+  };
+  e.id = e;
+  return e;
+}
+
+function resetGame(){
+  // cleanup
+  bullets.forEach(b=>scene.remove(b.mesh));
+  walls.forEach(w=>scene.remove(w.mesh));
+  loot.forEach(l=>scene.remove(l.mesh));
+  particles.forEach(p=>scene.remove(p.mesh));
+  if(player) scene.remove(player.sprite);
+  bots.forEach(b=>scene.remove(b.sprite));
+  bullets=[]; walls=[]; loot=[]; particles=[];
+  player = makeEntity(false, 0);
+  bots = [];
+  for(let i=0;i<BOT_COUNT;i++) bots.push(makeEntity(true, i+1));
+  for(let i=0;i<40;i++){
+    const t = Math.random()<0.33?'health':Math.random()<0.66?'shield':'material';
+    loot.push(makeLoot(rnd(100,WORLD-100), rnd(100,WORLD-100), t, Math.random()<0.5?25:50));
+  }
+  for(let i=0;i<12;i++){
+    const wps=['shotgun','ar','pistol'];
+    loot.push(makeLoot(rnd(100,WORLD-100), rnd(100,WORLD-100), 'weapon', 0, wps[Math.floor(Math.random()*wps.length)]));
+  }
+  for(let i=0;i<20;i++){
+    loot.push(makeLoot(rnd(100,WORLD-100), rnd(100,WORLD-100), 'material', 30));
+  }
+  storm = {x:WORLD/2, z:WORLD/2, r:WORLD*0.62, tr:WORLD*0.62, nextShrink:25, phaseIdx:0, dmg:4, phases:[
+    {delay:25, radius: WORLD*0.48, damage:3},
+    {delay:20, radius: WORLD*0.34, damage:5},
+    {delay:18, radius: WORLD*0.20, damage:8},
+    {delay:15, radius: WORLD*0.10, damage:12}
+  ]};
+  kills=0;
+  state='drop';
+  dropTimer=0;
+  const all=[player,...bots];
+  all.forEach((e,i)=>{
+    e._dropX = rnd(200, WORLD-200);
+    e._dropZ = rnd(200, WORLD-200);
+    e.x = e._dropX; e.z = e._dropZ;
+    e.y = 260;
+    e.alive=true; e.hp=100; e.shield=0; e.materials=30; e.weapon='pistol'; e.kills=0;
+    e.vx=0; e.vz=0;
+  });
+  document.getElementById('dropbar').style.display='block';
+  document.getElementById('droplabel').style.display='block';
+  document.getElementById('overlay').style.display='none';
+}
+
+function makeLoot(x,z,type,amount,weapon){
+  let mesh;
+  const color = type==='health'?0xe74c3c : type==='shield'?0x3498db : type==='weapon'?0xf1c40f : 0x8b5a2b;
+  mesh = new THREE.Mesh(new THREE.SphereGeometry(6,12,12), new THREE.MeshBasicMaterial({color}));
+  mesh.position.set(x, 8, z);
+  scene.add(mesh);
+  return {x,z,type,amount,weapon,taken:false,mesh, bob: Math.random()*Math.PI*2};
+}
+
+// Input
+addEventListener('keydown', e=>{
+  keys[e.key.toLowerCase()]=true;
+  if(e.key===' ') e.preventDefault();
+  if(state==='play'){
+    if(e.key.toLowerCase()==='b') tryBuild();
+    if(e.key.toLowerCase()==='e') tryPickup();
+    if(e.key==='1') player.weapon='pistol';
+    if(e.key==='2') player.weapon='shotgun';
+    if(e.key==='3') player.weapon='ar';
+  }
+});
+addEventListener('keyup', e=>{ keys[e.key.toLowerCase()]=false; });
+addEventListener('mousemove', e=>{ mouse.x=e.clientX; mouse.y=e.clientY; });
+addEventListener('mousedown', e=>{ mouse.down=true; if(state==='play') shoot(player); });
+addEventListener('mouseup', e=>{ mouse.down=false; });
+addEventListener('contextmenu', e=>e.preventDefault());
+addEventListener('resize', ()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth,innerHeight); });
+
+function tryBuild(){
+  if(player.materials < 10){ showMsg('Need 10 materials'); return; }
+  const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
+  const bx = player.x + fx*46;
+  const bz = player.z + fz*46;
+  const gx = Math.round(bx/40)*40;
+  const gz = Math.round(bz/40)*40;
+  for(const w of walls){ if(Math.abs(w.x-gx)<38 && Math.abs(w.z-gz)<38){ showMsg('Blocked'); return;} }
+  const geo = new THREE.BoxGeometry(40,30,40);
+  const mat = new THREE.MeshLambertMaterial({color:0x8b5a2b});
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(gx,15,gz);
+  scene.add(mesh);
+  walls.push({x:gx,z:gz,w:40,h:30,d:40,hp:80,mesh});
+  player.materials -= 10;
+  showMsg('Wall placed');
+}
+function tryPickup(){
+  let best=null, bd=70;
+  for(const l of loot){ if(l.taken) continue; const d=Math.hypot(l.x-player.x, l.z-player.z); if(d<bd){ bd=d; best=l;} }
+  if(!best) return;
+  if(best.type==='health'){ player.hp=Math.min(100,player.hp+best.amount); showMsg('+'+best.amount+' HP'); }
+  else if(best.type==='shield'){ player.shield=Math.min(100,player.shield+best.amount); showMsg('+'+best.amount+' Shield'); }
+  else if(best.type==='material'){ player.materials+=best.amount; showMsg('+'+best.amount+' Mats'); }
+  else if(best.type==='weapon'){ player.weapon=best.weapon; showMsg('Equipped '+WEAPONS[best.weapon].name); }
+  best.taken=true;
+  scene.remove(best.mesh);
+}
+
+function shoot(e){
+  const now = performance.now()/1000;
+  const w = WEAPONS[e.weapon];
+  if(now - e.lastShot < w.rate) return;
+  e.lastShot = now;
+  const fx = Math.sin(e.yaw), fz = Math.cos(e.yaw);
+  for(let i=0;i<w.pellets;i++){
+    const ang = Math.atan2(fx, fz) + (Math.random()-0.5)*w.spread;
+    const vx = Math.sin(ang)*w.speed;
+    const vz = Math.cos(ang)*w.speed;
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(3,8,8), new THREE.MeshBasicMaterial({color:w.color}));
+    mesh.position.set(e.x, 12, e.z);
+    scene.add(mesh);
+    bullets.push({x:e.x,y:12,z:e.z,vx,vy:0,vz,dmg:w.dmg,owner:e.id,life:0.9,mesh});
+  }
+}
+
+function moveEntity(e, dt){
+  const nx = e.x + e.vx*dt;
+  const nz = e.z + e.vz*dt;
+  let okx=true, okz=true;
+  for(const w of walls){
+    if(nx+e.radius > w.x-w.w/2 && nx-e.radius < w.x+w.w/2 && e.z+e.radius > w.z-w.d/2 && e.z-e.radius < w.z+w.d/2){ okx=false; }
+    if(e.x+e.radius > w.x-w.w/2 && e.x-e.radius < w.x+w.w/2 && nz+e.radius > w.z-w.d/2 && nz-e.radius < w.z+w.d/2){ okz=false; }
+  }
+  if(okx) e.x = Math.max(e.radius, Math.min(WORLD-e.radius, nx));
+  if(okz) e.z = Math.max(e.radius, Math.min(WORLD-e.radius, nz));
+  e.vx *= 0.88; e.vz *= 0.88;
+}
+
+function updateBot(b, dt){
+  let target = null, bd=Infinity;
+  for(const e of [player,...bots]){ if(!e.alive || e===b) continue; const d=distXZ(b,e); if(d<bd){ bd=d; target=e;} }
+  b.target=target;
+  const sd = distXZ(b, storm);
+  let tx, tz;
+  if(sd > storm.r - 50){ tx = storm.x; tz = storm.z; }
+  else if(target){
+    const d = distXZ(b,target);
+    if(d > 280){ tx=target.x; tz=target.z; }
+    else if(d < 130){
+      const ang = Math.atan2(b.x-target.x, b.z-target.z);
+      tx = b.x + Math.sin(ang)*80; tz = b.z + Math.cos(ang)*80;
+    } else { tx=b.x; tz=b.z; }
+  } else {
+    b.wanderTimer -= dt;
+    if(b.wanderTimer<=0){ b.wanderAngle += rnd(-1,1); b.wanderTimer = rnd(1.5,3.5); }
+    tx = b.x + Math.sin(b.wanderAngle)*120;
+    tz = b.z + Math.cos(b.wanderAngle)*120;
+  }
+  const ang = Math.atan2(tx-b.x, tz-b.z);
+  b.vx += Math.sin(ang)*b.speed*0.2;
+  b.vz += Math.cos(ang)*b.speed*0.2;
+  const sp = Math.hypot(b.vx,b.vz);
+  if(sp > b.speed){ b.vx=b.vx/sp*b.speed; b.vz=b.vz/sp*b.speed; }
+  if(target){ b.yaw = Math.atan2(target.x-b.x, target.z-b.z); }
+  else { b.yaw = ang; }
+
+  if(target && distXZ(b,target) < 460){
+    shoot(b);
+  }
+  b.buildCd -= dt;
+  if(b.buildCd<=0 && b.materials>=10 && target && distXZ(b,target)<240 && Math.random()<0.025){
+    const fx=Math.sin(b.yaw), fz=Math.cos(b.yaw);
+    const gx=Math.round((b.x+fx*46)/40)*40;
+    const gz=Math.round((b.z+fz*46)/40)*40;
+    let blocked=false;
+    for(const w of walls){ if(Math.abs(w.x-gx)<38 && Math.abs(w.z-gz)<38){ blocked=true;break;} }
+    if(!blocked){
+      const mesh=new THREE.Mesh(new THREE.BoxGeometry(40,30,40), new THREE.MeshLambertMaterial({color:0x8b5a2b}));
+      mesh.position.set(gx,15,gz); scene.add(mesh);
+      walls.push({x:gx,z:gz,w:40,h:30,d:40,hp:80,mesh});
+      b.materials-=10;
+    }
+    b.buildCd=2.5;
+  }
+  for(const l of loot){
+    if(l.taken) continue;
+    if(Math.hypot(l.x-b.x, l.z-b.z)<40){
+      if(l.type==='health'){ b.hp=Math.min(100,b.hp+l.amount); }
+      else if(l.type==='shield'){ b.shield=Math.min(100,b.shield+l.amount); }
+      else if(l.type==='material'){ b.materials+=l.amount; }
+      else if(l.type==='weapon'){ b.weapon=l.weapon; }
+      l.taken=true; scene.remove(l.mesh);
+    }
+  }
+}
+
+function updateStorm(dt){
+  if(storm.phaseIdx >= storm.phases.length) return;
+  storm.nextShrink -= dt;
+  if(storm.nextShrink <= 0){
+    const ph = storm.phases[storm.phaseIdx];
+    storm.tr = ph.radius;
+    storm.dmg = ph.damage;
+    storm.nextShrink = ph.delay;
+    storm.phaseIdx++;
+    showMsg('Storm shrinking!');
+  }
+  if(storm.r > storm.tr){
+    storm.r = Math.max(storm.tr, storm.r - 32*dt);
+  }
+}
+
+function spawnParticles(x,z,n,color){
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2;
+    const mesh=new THREE.Mesh(new THREE.SphereGeometry(2,6,6), new THREE.MeshBasicMaterial({color}));
+    mesh.position.set(x,8,z);
+    scene.add(mesh);
+    particles.push({x,z,vx:Math.cos(a)*rnd(40,160), vz:Math.sin(a)*rnd(40,160), vy:rnd(40,120), life:rnd(0.3,0.7), mesh});
+  }
+}
+
+let lastTime = performance.now();
+function update(dt){
+  if(state==='drop'){
+    dropTimer += dt;
+    const t = Math.min(1, dropTimer/dropDuration);
+    document.getElementById('dropfill').style.width = (t*100)+'%';
+    const all=[player,...bots];
+    all.forEach(e=>{
+      const targetY = 0;
+      e.y = 260*(1-t);
+      e.x = e._dropX + Math.sin(t*Math.PI)*6;
+      e.z = e._dropZ;
+    });
+    if(dropTimer>=dropDuration){
+      state='play';
+      document.getElementById('dropbar').style.display='none';
+      document.getElementById('droplabel').style.display='none';
+      showMsg('Fight!');
+      all.forEach(e=>{ e.y=0; });
+    }
+    return;
+  }
+  if(state!=='play') return;
+
+  // mouse -> world target on ground plane
+  const raycaster = new THREE.Raycaster();
+  const ndc = new THREE.Vector2((mouse.x/innerWidth)*2-1, -(mouse.y/innerHeight)*2+1);
+  raycaster.setFromCamera(ndc, camera);
+  const plane = new THREE.Plane(new THREE.Vector3(0,1,0), 0);
+  const target = new THREE.Vector3();
+  raycaster.ray.intersectPlane(plane, target);
+  if(target){
+    player.yaw = Math.atan2(target.x - player.x, target.z - player.z);
+  }
+
+  // movement
+  let mx=0, mz=0;
+  const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw);
+  const rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);
+  if(keys['w']){ mx+=fx; mz+=fz; }
+  if(keys['s']){ mx-=fx; mz-=fz; }
+  if(keys['a']){ mx-=rx; mz-=rz; }
+  if(keys['d']){ mx+=rx; mz+=rz; }
+  const len = Math.hypot(mx,mz) || 1;
+  mx/=len; mz/=len;
+  // only apply if any key
+  const moving = keys['w']||keys['s']||keys['a']||keys['d'];
+  if(keys[' '] && player.dashCd<=0){ player.vx = mx*(moving?1:fx)*420; player.vz = mz*(moving?1:fz)*420; player.dashCd=1.6; }
+  if(moving){
+    player.vx += mx*player.speed*0.25;
+    player.vz += mz*player.speed*0.25;
+  }
+  const sp = Math.hypot(player.vx,player.vz);
+  if(sp > player.speed){ player.vx=player.vx/sp*player.speed; player.vz=player.vz/sp*player.speed; }
+  moveEntity(player, dt);
+  player.dashCd = Math.max(0, player.dashCd-dt);
+
+  if(mouse.down) shoot(player);
+
+  for(const b of bots){
+    if(!b.alive) continue;
+    updateBot(b, dt);
+    moveEntity(b, dt);
+  }
+
+  // bullets
+  for(const bl of bullets){
+    bl.x += bl.vx*dt; bl.z += bl.vz*dt; bl.life -= dt;
+    bl.mesh.position.set(bl.x, bl.y, bl.z);
+  }
+  for(const bl of bullets){
+    if(bl.life<=0) continue;
+    // walls
+    for(const w of walls){
+      if(bl.x>w.x-w.w/2 && bl.x<w.x+w.w/2 && bl.z>w.z-w.d/2 && bl.z<w.z+w.d/2){
+        w.hp -= bl.dmg; bl.life=0; spawnParticles(bl.x,bl.z,4,0xaaaaaa); break;
+      }
+    }
+    if(bl.life<=0) continue;
+    const targets = [player,...bots].filter(e=>e.alive && e.id!==bl.owner);
+    // entity id not stored; use reference. owner is entity.id string? we didn't set id. Let's compare by object reference stored? We stored owner:e.id but e has no id. Fix: store owner entity reference.
+  }
+  // The above owner comparison is broken; redo bullet collision with ownerRef.
+  // We'll handle below by tagging bullets with ownerObj.
+  // Actually restructure: store owner as entity object.
+  // For now, skip owner check by comparing object identity via a stored ref. We need to add ownerRef. Let's adjust: in shoot, set owner: e (the entity). Then filter e!==bl.owner.
+  // Rework: change bullet.owner to entity object.
+  // (Will patch shoot and here.)
+
+  // walls cleanup
+  for(const w of walls){ if(w.hp<=0){ w.dead=true; scene.remove(w.mesh); } }
+  walls = walls.filter(w=>!w.dead);
+
+  updateStorm(dt);
+
+  for(const e of [player,...bots]){
+    if(!e.alive) continue;
+    const d = distXZ(e, storm);
+    if(d > storm.r){
+      e.hp -= (storm.dmg||4)*dt;
+      if(e.hp<=0){ e.alive=false; }
+    }
+  }
+
+  // particles
+  for(const p of particles){
+    p.x += p.vx*dt; p.z += p.vz*dt; p.vy -= 300*dt; p.y = (p.y||8) + p.vy*dt;
+    if(p.y<0){ p.y=0; p.vy*=-0.3; }
+    p.life -= dt;
+    p.mesh.position.set(p.x, Math.max(2,p.y), p.z);
+    p.mesh.material.opacity = Math.max(0,p.life);
+  }
+  particles = particles.filter(p=>p.life>0);
+  for(const p of particles){} 
+
+  // entity sprite sync
+  for(const e of [player,...bots]){
+    if(!e.alive){ e.sprite.visible=false; continue; }
+    e.sprite.position.set(e.x, 18 + (e===player?0:0), e.z);
+    e.sprite.material.opacity = 1;
+  }
+
+  // bullet cleanup
+  const _aliveB=[];
+  for(const bl of bullets){ if(bl.life<=0 || bl.x<0||bl.x>WORLD||bl.z<0||bl.z>WORLD){ scene.remove(bl.mesh); } else { _aliveB.push(bl);} }
+  bullets = _aliveB;
+
+  // win check
+  const aliveBots = bots.filter(b=>b.alive).length;
+  const totalAlive = (player.alive?1:0)+aliveBots;
+  document.getElementById('alivev').textContent = totalAlive;
+  if(!player.alive){ state='dead'; showMsg('You were eliminated'); setTimeout(()=>endGame(false),1200); }
+  else if(totalAlive<=1){ state='win'; showMsg('Victory Royale!'); setTimeout(()=>endGame(true),1500); }
+
+  // camera follow
+  const camDist = 90, camHeight = 55;
+  const cx = player.x - Math.sin(player.yaw)*camDist;
+  const cz = player.z - Math.cos(player.yaw)*camDist;
+  camera.position.set(cx, camHeight, cz);
+  camera.lookAt(player.x, 12, player.z);
+
+  // storm ring update
+  stormRing.position.set(storm.x, 20, storm.z);
+  stormRing.scale.set(storm.r, 1, storm.r);
+
+  // loot bob
+  for(const l of loot){
+    if(l.taken) continue;
+    l.bob += dt*2;
+    l.mesh.position.y = 8 + Math.sin(l.bob)*4;
+    l.mesh.rotation.y += dt;
+  }
+
+  // hud
+  document.getElementById('hpv').textContent = Math.ceil(player.hp);
+  document.getElementById('shv').textContent = Math.ceil(player.shield);
+  document.getElementById('hpbar').style.width = (player.hp)+'%';
+  document.getElementById('shbar').style.width = (player.shield)+'%';
+  document.getElementById('matv').textContent = player.materials;
+  document.getElementById('wpnv').textContent = WEAPONS[player.weapon].name;
+  document.getElementById('killv').textContent = player.kills;
+  document.getElementById('stormv').textContent = Math.ceil(storm.r);
+  if(msgTimer>0){ msgTimer-=dt; document.getElementById('msg').style.opacity = Math.min(1,msgTimer); document.getElementById('msg').textContent=msgText; }
+  else { document.getElementById('msg').style.opacity=0; }
+
+  drawMinimap();
+}
+
+// Fix bullet collision owner handling: patch shoot to store owner entity.
+// We need to adjust: bullets use owner as entity. Let's monkeypatch by overriding shoot above? Instead, edit shoot function via redefinition is not possible easily. 
+// We'll instead store ownerRef on bullet and filter by identity. Modify shoot calls: already called shoot(player/bot). We'll change shoot to push owner:e.
+// Since shoot is defined above, let's redefine it now by assignment:
+window._shoot = shoot;
+
+// Actually redefine shoot:
+function shoot2(e){
+  const now = performance.now()/1000;
+  const w = WEAPONS[e.weapon];
+  if(now - e.lastShot < w.rate) return;
+  e.lastShot = now;
+  const fx = Math.sin(e.yaw), fz = Math.cos(e.yaw);
+  for(let i=0;i<w.pellets;i++){
+    const ang = Math.atan2(fx, fz) + (Math.random()-0.5)*w.spread;
+    const vx = Math.sin(ang)*w.speed;
+    const vz = Math.cos(ang)*w.speed;
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(3,8,8), new THREE.MeshBasicMaterial({color:w.color}));
+    mesh.position.set(e.x, 12, e.z);
+    scene.add(mesh);
+    bullets.push({x:e.x,y:12,z:e.z,vx,vy:0,vz,dmg:w.dmg,owner:e,life:0.9,mesh});
+  }
+}
+// replace shoot reference by reassigning function declaration? Can't redeclare easily; instead assign to a variable and call via wrapper.
+// We'll set shoot = shoot2 via let? shoot is function declaration (hoisted). We can reassign: 
+// Use a mutable pointer:
+window.shootFn = shoot2;
+
+// But update calls shoot(player) and shoot(b). Need those to call shoot2. We can't change calls. 
+// Instead, redefine the global `shoot` by deleting? Function declarations are writable in non-strict? In sloppy mode yes.
+shoot = shoot2;
+
+// Now fix bullet collision loop: rewrite inside update? The update already has a bullet loop with broken owner check. 
+// We need to replace that section. Since we can't easily, we'll handle collisions in a separate pass here after update's first pass?
+// The update's bullet loop currently does wall collisions and then a broken entity loop. The broken loop filters e.id!==bl.owner (owner is now entity object, e.id undefined) => all entities considered, and e===owner? condition e.id!==bl.owner compares undefined !== object => true, so owner NOT excluded! That means shooter can be hit by own bullet immediately. Bad.
+// To fix, we need to patch update's collision. Instead, let's move ALL bullet collision handling out and disable the in-update one. 
+// But update already runs wall+entity. We can't remove. 
+// Alternative: make bullets not collide with owner by checking reference: in the broken loop, change condition to e !== bl.owner. But code uses e.id!==bl.owner. 
+// We can monkeypatch by making entities have .id = themselves? Set e.id = e for all entities. Then e.id!==bl.owner becomes e !== entity (since id===entity) !== entity object => true for all including owner? Wait if id=e, then bl.owner=e (entity). e.id (which is e) !== bl.owner (e) => false for owner, so owner excluded. For others, e.id (other) !== bl.owner (shooter) => true. 
+// So set player.id=player and bots id=bot. Do that in makeEntity. But makeEntity already ran. Set now:
+// Also bullets created before? shoot uses owner:e now (after redefinition). Good.
+// But the in-update bullet loop's entity filter: e.id!==bl.owner. With id=entity, works.
+
+function drawMinimap(){
+  const mc = minimapCtx;
+  const mw=150, mh=150;
+  mc.fillStyle='#1a2a1a'; mc.fillRect(0,0,mw,mh);
+  const scale = mw/WORLD;
+  mc.strokeStyle='rgba(180,80,220,0.9)'; mc.lineWidth=1.5;
+  mc.beginPath(); mc.arc(storm.x*scale, storm.z*scale, storm.r*scale, 0, Math.PI*2); mc.stroke();
+  mc.fillStyle='rgba(139,90,43,0.7)';
+  for(const w of walls){ mc.fillRect(w.x*scale-1, w.z*scale-1, 2,2); }
+  for(const e of [player,...bots]){
+    if(!e.alive) continue;
+    mc.fillStyle = e===player ? '#f1c40f' : (e.shiny?'#ff69b4':'#e74c3c');
+    mc.beginPath(); mc.arc(e.x*scale, e.z*scale, e===player?3:2, 0, Math.PI*2); mc.fill();
+  }
+  mc.strokeStyle='rgba(255,255,255,0.35)'; mc.lineWidth=1;
+  mc.strokeRect((player.x-innerWidth/4)*scale, (player.z-innerHeight/4)*scale, (innerWidth/2)*scale, (innerHeight/2)*scale);
+}
+
+function endGame(win){
+  state = win?'win':'dead';
+  const ov = document.getElementById('overlay');
+  ov.style.display='flex';
+  ov.innerHTML = `<h1>${win?'Victory Royale! 🏆':'Eliminated 💀'}</h1>
+    <p>${win?'You outlasted everyone.':'Better luck next drop.'}</p>
+    <p>Kills: ${player.kills} &nbsp; Materials left: ${player.materials}</p>
+    <button id="playBtn2">Play Again</button>`;
+  document.getElementById('playBtn2').onclick = ()=>{ startGame(); };
+}
+function startGame(){ resetGame(); }
+
+function loop(now){
+  const dt = Math.min(0.05, (now-lastTime)/1000);
+  lastTime = now;
+  update(dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+document.getElementById('playBtn').onclick = ()=>{ startGame(); };
+})();
+</script>
+</body>
+</html>

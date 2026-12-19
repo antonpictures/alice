@@ -28,9 +28,6 @@ interface UiState {
   setCapabilitiesTab: (t: CapabilityTab) => void;
   liveOpen: boolean;
   setLiveOpen: (v: boolean) => void;
-  historyOpen: boolean;               // the left History sidebar (agent → workspace → session)
-  toggleHistory: () => void;
-  setHistoryOpen: (v: boolean) => void;
   activeChatId: string;
   resumeChat: (id: string) => void;   // switch to a saved conversation
   newConversation: () => void;        // fresh id
@@ -42,12 +39,10 @@ interface UiState {
   setPaletteOpen: (v: boolean) => void;
   shortcutsOpen: boolean;
   setShortcutsOpen: (v: boolean) => void;
-  /** History's filter: every session, or only those started in Imperial Daily. */
-  sessionsFilter: "all" | "openlive";
   /** Chat's home is a phone: its recents are by date (newest first) or by name. */
   recentsSort: "date" | "name";
   setRecentsSort: (v: "date" | "name") => void;
-  /** Set when a conversation is dialed (the phone home, the History drawer): the stage starts the call at once, unless something needs the person first. */
+  /** Set when a conversation is dialed (the phone home): the stage starts the call at once, unless something needs the person first. */
   autoStart: boolean;
   setAutoStart: (v: boolean) => void;
   /** CLI sessions hidden from Imperial Daily, reversibly. Nothing on disk was deleted. Keys `<agent>:<id>`. */
@@ -90,12 +85,6 @@ function restore(f: Fields): Partial<UiState> {
   // with Settings again (the saved tab is kept for the next open, unopened).
   if (tab && !isHosted()) Object.assign(out, { settingsOpen: true, settingsTab: tab, settingsShown: tab, settingsOrigin: out.liveOpen ? "Imperial Daily" : MODE_LABEL[out.mode ?? "chat"] });
   else if (tab) out.settingsShown = tab;
-  // Sessions filter: Imperial Daily threads only, unless every session was asked for.
-  // A saved "all" written by an older default applies only once it was chosen
-  // (marker below); otherwise the new Imperial Daily default holds.
-  const filterMigrated = f.sessionsFilterV1 === true;
-  if (f.sessionsFilter === "all" && filterMigrated) out.sessionsFilter = "all";
-  else if (f.sessionsFilter === "openlive") out.sessionsFilter = "openlive";
   if (Array.isArray(f.hiddenExternal)) out.hiddenExternal = f.hiddenExternal.filter((k): k is string => typeof k === "string" && k.length > 0 && k.length <= 400);
   if (f.recentsSort === "name" || f.recentsSort === "date") out.recentsSort = f.recentsSort;
   if (typeof f.transcriptOpen === "boolean") out.transcriptOpen = f.transcriptOpen;
@@ -139,15 +128,6 @@ export const useUi = persisted<UiState>("ui", (set, get) => ({
     // to an open conversation is not silently a call.
     set(v ? { liveOpen: v } : { liveOpen: v, autoStart: false });
   },
-  historyOpen: false,
-  toggleHistory: () => {
-    if (!get().historyOpen) featureUsed("n_history_open");
-    set((s) => ({ historyOpen: !s.historyOpen }));
-  },
-  setHistoryOpen: (v) => {
-    if (v && !get().historyOpen) featureUsed("n_history_open");
-    set({ historyOpen: v });
-  },
   activeChatId: newId(),
   resumeChat: (id) => set({ activeChatId: id }),
   newConversation: () => set({ activeChatId: newId() }),
@@ -165,7 +145,6 @@ export const useUi = persisted<UiState>("ui", (set, get) => ({
     if (v && !get().shortcutsOpen) featureUsed("n_shortcuts_sheet");
     set(v ? { shortcutsOpen: true, paletteOpen: false } : { shortcutsOpen: false });
   },
-  sessionsFilter: "openlive",
   recentsSort: "date",
   setRecentsSort: (recentsSort) => set({ recentsSort }),
   autoStart: false,
@@ -181,8 +160,6 @@ export const useUi = persisted<UiState>("ui", (set, get) => ({
     mode: s.mode,
     capabilitiesTab: s.capabilitiesTab,
     settings: s.settingsOpen ? s.settingsShown : null,
-    sessionsFilter: s.sessionsFilter,
-    sessionsFilterV1: true, // filter was chosen under the OpenLive-default rule
     recentsSort: s.recentsSort,
     hiddenExternal: s.hiddenExternal,
     transcriptOpen: s.transcriptOpen,

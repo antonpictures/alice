@@ -250,7 +250,7 @@ export function FlowOrb() {
 
   // In the strip while Flow works, and on the card while a question waits on its answer.
   const stop = (
-    <button type="button" onClick={() => cmd({ t: "flowStop" })} aria-label="Stop what Flow is doing"
+    <button type="button" onClick={() => cmd({ t: "flowStop" })} aria-label="Stop what Computer Use is doing"
       className="flex shrink-0 items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-caption font-medium text-muted-strong transition hover:bg-foreground/10 hover:text-foreground [-webkit-app-region:no-drag]">
       <Square className="size-3 fill-current" aria-hidden /> Stop
     </button>
@@ -324,7 +324,7 @@ export function FlowOrb() {
                 ))}
                 <button onClick={() => cmd({ t: "flowCancel" })}
                   className={cn(PILL_BTN, "border border-border bg-card text-foreground hover:bg-foreground/10")}>
-                  {dictating || ask.failure.dictate ? "Close Dictate" : "Close Flow"}
+                  {dictating || ask.failure.dictate ? "Close Dictate" : "Close Computer Use"}
                 </button>
               </div>
             </>
@@ -397,7 +397,7 @@ export function FlowOrb() {
         </button>
       </div>
       <div className="relative shrink-0">
-        <Control label="Close Flow" shown={hovered} onClick={() => cmd({ t: "flowCancel" })} side="left"><X className="size-4" /></Control>
+        <Control label="Close Computer Use" shown={hovered} onClick={() => cmd({ t: "flowCancel" })} side="left"><X className="size-4" /></Control>
         {/* flow-root keeps the canvas's negative margins (its glow) inside this box,
             which would otherwise be the glow's height: the ring an oval, the hit too tall. */}
         <div data-hit className="relative flow-root">

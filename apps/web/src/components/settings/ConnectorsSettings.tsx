@@ -13,6 +13,7 @@ import {
   STATUS, bulkTools, draftOf, editPatch, initialPicks, monogram, pickKey, pickedItems, secretPatch, signInPollMs, signInsPollMs, transportLine,
   type EditDraft, type KeyRow,
 } from "@/lib/connectors";
+import { CONNECTOR_PRESETS, presetBody } from "@/lib/connectorPresets";
 import { Badge, Button, Checkbox, Chip, ConfirmButton, Disclosure, Input, ListGroup, Notice, Segmented, Switch, Textarea, Tooltip, groupLabel } from "@/components/ui";
 import { BuiltInBadge, EmptyState, FILTER_AT, MoreMenu, NoMatch, OneLine, QueryState, StatusDot, field, inset, msg, panel, tile, type MenuAction } from "./common";
 import { capabilitiesQuery, useFlipGroup } from "./ToolsSettings";
@@ -434,6 +435,9 @@ function KeyRows({ rows, onChange, saved, noun, secrets }: {
 }
 
 function AddPanel({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
+  const [presetId, setPresetId] = useState<string | null>(null);
+  const preset = CONNECTOR_PRESETS.find((p) => p.id === presetId) ?? null;
+  const [presetKey, setPresetKey] = useState("");
   const [how, setHow] = useState<"url" | "json">("url");
   const [url, setUrl] = useState("");
   const [name, setName] = useState("");
@@ -441,17 +445,7 @@ function AddPanel({ onDone, onCancel }: { onDone: () => void; onCancel: () => vo
   const [json, setJson] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const submit = async () => {
-    setError("");
-    let body: Parameters<typeof api.addConnector>[0];
-    if (how === "json") body = { json };
-    else {
-      const rows = headers.filter((r) => r.key.trim() || r.value).map((r) => ({ ...r, key: r.key.trim() }));
-      const { patch, missing } = secretPatch([], rows);
-      if (rows.some((r) => !r.key)) return setError("Every header needs a name.");
-      if (missing.length) return setError(`Enter a value for ${missing.join(", ")}.`);
-      body = { url: url.trim(), ...(name.trim() && { name: name.trim() }), ...(rows.length && { headers: patch as Record<string, string> }) };
-    }
+  const add = async (body: Parameters<typeof api.addConnector>[0]) => {
     setBusy(true);
     try {
       const r = await api.addConnector(body);
@@ -461,34 +455,84 @@ function AddPanel({ onDone, onCancel }: { onDone: () => void; onCancel: () => vo
     } catch (e) { setError(msg(e)); }
     finally { setBusy(false); }
   };
+  const submit = () => {
+    setError("");
+    if (preset) {
+      const r = presetBody(preset, presetKey);
+      if ("error" in r) return setError(r.error);
+      return void add(r.body);
+    }
+    let body: Parameters<typeof api.addConnector>[0];
+    if (how === "json") body = { json };
+    else {
+      const rows = headers.filter((r) => r.key.trim() || r.value).map((r) => ({ ...r, key: r.key.trim() }));
+      const { patch, missing } = secretPatch([], rows);
+      if (rows.some((r) => !r.key)) return setError("Every header needs a name.");
+      if (missing.length) return setError(`Enter a value for ${missing.join(", ")}.`);
+      body = { url: url.trim(), ...(name.trim() && { name: name.trim() }), ...(rows.length && { headers: patch as Record<string, string> }) };
+    }
+    void add(body);
+  };
   const ready = how === "url" ? !!url.trim() : !!json.trim();
   return (
     <div className={panel}>
-      <Segmented label="How to add" value={how} onChange={(v) => { setHow(v); setError(""); }} className="self-start"
-        options={[{ id: "url", label: "URL" }, { id: "json", label: "Paste JSON" }]} />
-      {how === "url" ? (
+      <div className="flex flex-col gap-1.5">
+        <span className="text-caption text-muted-foreground">Ready-made</span>
+        <div className="flex flex-wrap gap-1.5">
+          {CONNECTOR_PRESETS.map((p) => (
+            <Button key={p.id} size="sm" variant={presetId === p.id ? "primary" : "secondary"}
+              onClick={() => { setPresetId(p.id); setPresetKey(""); setError(""); }}>
+              {p.name}
+            </Button>
+          ))}
+          <Button size="sm" variant={presetId === null ? "primary" : "secondary"} onClick={() => { setPresetId(null); setError(""); }}>Custom</Button>
+        </div>
+      </div>
+      {preset ? (
         <>
-          <label className={field}>Server URL
-            <Input size="md" autoFocus type="url" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com/mcp"
-              onKeyDown={(e) => { if (e.key === "Enter" && ready) void submit(); }} spellCheck={false} />
-          </label>
-          <label className={field}>Name (optional)
-            <Input size="md" value={name} onChange={(e) => setName(e.target.value)} placeholder="Taken from the address when empty" />
-          </label>
-          <div className={field}>
-            <span>Headers (optional, kept secret)</span>
-            <KeyRows rows={headers} onChange={setHeaders} saved={[]} noun="header" />
-          </div>
+          <p className="text-label text-muted-foreground">{preset.blurb}</p>
+          <OneLine className="font-mono text-caption text-faint"
+            text={preset.transport.type === "http" ? preset.transport.url : [preset.transport.command, ...preset.transport.args].join(" ")} />
+          {preset.key.kind !== "none" ? (
+            <label className={field}>
+              <span>{preset.name} API key {preset.keyless && <span className="text-faint">(optional)</span>}</span>
+              <Input size="md" autoFocus type="password" value={presetKey} onChange={(e) => setPresetKey(e.target.value)}
+                placeholder={preset.keyHint ?? "Paste it here"} aria-label={`${preset.name} API key`}
+                onKeyDown={(e) => { if (e.key === "Enter") submit(); }} autoComplete="off" spellCheck={false} className="font-mono" />
+            </label>
+          ) : <p className="text-caption text-muted-foreground">No key needed.</p>}
+          {preset.transport.type === "stdio" && <p className="text-caption text-muted-foreground">It runs on this computer, so it waits for your OK after adding.</p>}
+          {preset.keyPage && <Button variant="ghost" size="sm" className="self-start" onClick={() => openPage(preset.keyPage!)}><ExternalLink /> Get a key</Button>}
         </>
       ) : (
-        <label className={field}>The mcpServers block from Claude Desktop, Cursor or a server&apos;s README
-          <Textarea autoFocus rows={8} value={json} onChange={(e) => setJson(e.target.value)} spellCheck={false} className="font-mono text-label"
-            placeholder={`{\n  "mcpServers": {\n    "files": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "~/Documents"] }\n  }\n}`} />
-        </label>
+        <>
+          <Segmented label="How to add" value={how} onChange={(v) => { setHow(v); setError(""); }} className="self-start"
+            options={[{ id: "url", label: "URL" }, { id: "json", label: "Paste JSON" }]} />
+          {how === "url" ? (
+            <>
+              <label className={field}>Server URL
+                <Input size="md" autoFocus type="url" inputMode="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com/mcp"
+                  onKeyDown={(e) => { if (e.key === "Enter" && ready) submit(); }} spellCheck={false} />
+              </label>
+              <label className={field}>Name (optional)
+                <Input size="md" value={name} onChange={(e) => setName(e.target.value)} placeholder="Taken from the address when empty" />
+              </label>
+              <div className={field}>
+                <span>Headers (optional, kept secret)</span>
+                <KeyRows rows={headers} onChange={setHeaders} saved={[]} noun="header" />
+              </div>
+            </>
+          ) : (
+            <label className={field}>The mcpServers block from Claude Desktop, Cursor or a server&apos;s README
+              <Textarea autoFocus rows={8} value={json} onChange={(e) => setJson(e.target.value)} spellCheck={false} className="font-mono text-label"
+                placeholder={`{\n  "mcpServers": {\n    "files": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "~/Documents"] }\n  }\n}`} />
+            </label>
+          )}
+        </>
       )}
       {error && <p role="alert" className="break-words text-label text-destructive">{error}</p>}
       <span className="flex flex-wrap gap-1.5">
-        <Button variant="primary" size="sm" onClick={() => void submit()} disabled={!ready || busy}>{busy ? <Loader2 className="animate-spin" /> : <Plus />} Add</Button>
+        <Button variant="primary" size="sm" onClick={submit} disabled={busy || (!preset && !ready)}>{busy ? <Loader2 className="animate-spin" /> : <Plus />} Add</Button>
         <Button variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>
       </span>
     </div>

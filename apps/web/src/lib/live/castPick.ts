@@ -1,4 +1,5 @@
 import { isAgentId, type AgentId } from "@companion/shared";
+import { explicitCallLines } from "./effectiveLines";
 
 // Where a Cast-menu pick goes. In a live call the server leads the switch
 // (sendLine); otherwise — the lobby, or just after hang-up when no call is
@@ -17,13 +18,14 @@ export function castPick(inCall: boolean, row: { id: string; operator: string })
 export interface PickRow { id: string; operator: string; provider?: string; model?: string }
 
 /** What a Cast pick writes besides the live pick itself. The website writes
- *  nothing: a visitor's pick belongs to the visit. On the desktop a provider
- *  line becomes the API-mode choice (clearing any agent bind), an agent line
- *  binds that agent, and any other line in the lobby becomes the saved default
- *  call line. Mid-call, the server already leads and nothing is saved. */
-export function lineChoiceWrites(row: PickRow, ctx: { hosted: boolean; savedModel?: string; inCall: boolean }): { bind?: AgentId | null; settings?: Record<string, string> } {
+ *  nothing: a visitor's pick belongs to the visit. On the desktop every line
+ *  (clearing any agent bind) is the call's own inference, saved as the default
+ *  call line in the lobby; it never rewrites the API-mode default in Settings,
+ *  which is what the app serves online. Mid-call, the server already leads and
+ *  nothing is saved. */
+export function lineChoiceWrites(row: PickRow, ctx: { hosted: boolean; inCall: boolean }): { bind?: AgentId | null; settings?: Record<string, string> } {
   if (ctx.hosted) return {};
-  if (row.provider) return { bind: null, settings: { liveProviderId: row.provider, liveModel: ctx.savedModel ?? row.model ?? "" } };
+  if (row.provider) return { bind: null, ...(ctx.inCall ? {} : { settings: { callLine: row.id } }) };
   if (isAgentId(row.operator)) return { bind: row.operator };
   if (!ctx.inCall) return { settings: { callLine: row.id } };
   return {};
@@ -35,6 +37,28 @@ export function lineChoiceWrites(row: PickRow, ctx: { hosted: boolean; savedMode
  *  old code OR-ed the pick and the provider match and showed two. */
 export function checkedLineIdFor(activeLine: string | undefined, providerMatchId: string | undefined, defaultLineId: string | undefined): string | undefined {
   return activeLine ?? providerMatchId ?? defaultLineId;
+}
+
+/** checkedLineIdFor over a roster: an id that is not a row never wins, so the
+ *  checkmark can't sit on a line the menu does not show. */
+export function selectedLineId(rows: readonly { id: string }[], activeLine?: string, providerMatchId?: string, defaultLineId?: string): string | undefined {
+  const inRows = (id?: string) => !!id && rows.some((l) => l.id === id);
+  return checkedLineIdFor(
+    inRows(activeLine) ? activeLine : undefined,
+    inRows(providerMatchId) ? providerMatchId : undefined,
+    inRows(defaultLineId) ? defaultLineId : rows[0]?.id,
+  );
+}
+
+/** What picking a model on the model chip writes: the selected Cast line's
+ *  own model when it is a saved line, else the API-mode default (with the
+ *  provider the pick was listed for). A call line never rewrites the default
+ *  the app serves online. */
+export function modelChoiceWrites(line: { id: string; provider?: string } | undefined, model: string, rawCallLines: string | undefined): Record<string, string> {
+  const saved = explicitCallLines(rawCallLines);
+  if (line && saved.some((l) => l.id === line.id))
+    return { callLines: JSON.stringify(saved.map((l) => (l.id === line.id ? { ...l, model } : l))) };
+  return { liveModel: model, ...(line?.provider ? { liveProviderId: line.provider } : {}) };
 }
 
 /** What a server `line_changed` means while a fresh socket is still applying

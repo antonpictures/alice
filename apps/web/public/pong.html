@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Pokémon Pong</title>
+<style>
+  html,body{margin:0;padding:0;background:#0b0f1a;color:#fff;font-family:system-ui,sans-serif;overflow:hidden;height:100%;}
+  canvas{display:block;}
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:5;}
+  .panel{position:absolute;background:rgba(0,0,0,.55);padding:8px 12px;border-radius:8px;font-size:13px;}
+  #score{left:50%;top:16px;transform:translateX(-50%);font-size:24px;font-weight:800;}
+  #info{left:16px;bottom:16px;}
+  #overlay{position:fixed;inset:0;background:radial-gradient(circle at 50% 40%,#1a2a4a,#05080f);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;z-index:10;text-align:center;padding:20px;}
+  #overlay h1{font-size:48px;margin:0;background:linear-gradient(90deg,#f1c40f,#e74c3c,#3498db);-webkit-background-clip:text;background-clip:text;color:transparent;}
+  #overlay button{padding:12px 28px;font-size:18px;border:none;border-radius:10px;background:#f1c40f;color:#000;font-weight:700;cursor:pointer;}
+  #overlay button:hover{background:#f39c12;}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="score" class="panel">Player 0 — 0 CPU</div>
+  <div id="info" class="panel">W/S or ↑/↓ move • P pause • R restart</div>
+</div>
+<div id="overlay">
+  <h1>Pokémon Pong</h1>
+  <p>Classic Pong with a Pokémon twist. First to 11 wins.</p>
+  <button id="playBtn">Serve</button>
+  <p style="font-size:12px;opacity:.65;margin-top:6px;">W/S or Arrow keys • Mouse also works • P pause</p>
+</div>
+<script>
+(() => {
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H;
+function resize(){ W=canvas.width=innerWidth; H=canvas.height=innerHeight; }
+resize(); addEventListener('resize', resize);
+
+const WIN = 11;
+const PADDLE_W = 14, PADDLE_H = 110, PADDLE_SPEED = 420;
+const BALL_R = 9;
+let state = 'menu'; // menu, play, pause, over
+let player, cpu, ball, scoreP=0, scoreC=0;
+let keys = {};
+let mouse = {y:0, active:false};
+let lastTime = performance.now();
+let particles = [];
+
+function resetRound(servingToPlayer){
+  const cx = W/2, cy = H/2;
+  player = {x:40, y:H/2-PADDLE_H/2, w:PADDLE_W, h:PADDLE_H, vy:0, color:'#f1c40f', name:'Pikachu'};
+  cpu = {x:W-40-PADDLE_W, y:H/2-PADDLE_H/2, w:PADDLE_W, h:PADDLE_H, vy:0, color:'#3498db', name:'Blastoise'};
+  const speed = 420;
+  const ang = (Math.random()*0.8 - 0.4);
+  const dir = servingToPlayer ? -1 : 1;
+  ball = {x:cx, y:cy, vx:Math.cos(ang)*speed*dir, vy:Math.sin(ang)*speed, r:BALL_R, speed: speed, trail:[]};
+}
+function resetGame(){ scoreP=0; scoreC=0; resetRound(true); state='play'; document.getElementById('overlay').style.display='none'; }
+
+addEventListener('keydown', e=>{
+  keys[e.key.toLowerCase()]=true;
+  if(e.key==='p' || e.key==='P'){ if(state==='play'){state='pause';} else if(state==='pause'){state='play';} }
+  if(e.key==='r' || e.key==='R'){ if(state==='over'||state==='pause'||state==='play'){ resetGame(); } }
+  if(e.key===' '){ e.preventDefault(); if(state==='menu'||state==='over'){ resetGame(); } }
+});
+addEventListener('keyup', e=>{ keys[e.key.toLowerCase()]=false; });
+canvas.addEventListener('mousemove', e=>{ mouse.y=e.clientY; mouse.active=true; });
+canvas.addEventListener('mousedown', e=>{ if(state==='menu'||state==='over') resetGame(); });
+
+function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+
+function update(dt){
+  if(state!=='play') return;
+  // player input
+  let py=0;
+  if(keys['w']||keys['arrowup']) py-=1;
+  if(keys['s']||keys['arrowdown']) py+=1;
+  if(mouse.active){
+    const target = mouse.y - player.h/2;
+    player.y += (target - player.y)*0.25;
+  } else {
+    player.y += py*PADDLE_SPEED*dt;
+  }
+  player.y = clamp(player.y, 0, H-player.h);
+
+  // cpu AI
+  const cpuCenter = cpu.y + cpu.h/2;
+  const targetY = ball.y - cpu.h/2;
+  const diff = targetY - cpu.y;
+  const maxMove = (320 + scoreP*10)*dt;
+  cpu.y += clamp(diff, -maxMove, maxMove);
+  // add slight error
+  cpu.y += (Math.random()-0.5)*0.5;
+  cpu.y = clamp(cpu.y, 0, H-cpu.h);
+
+  // ball
+  ball.trail.push({x:ball.x,y:ball.y});
+  if(ball.trail.length>12) ball.trail.shift();
+  ball.x += ball.vx*dt;
+  ball.y += ball.vy*dt;
+
+  // top/bottom bounce
+  if(ball.y - ball.r < 0){ ball.y = ball.r; ball.vy = Math.abs(ball.vy); spawnParticles(ball.x,ball.y,6,'#fff'); }
+  if(ball.y + ball.r > H){ ball.y = H-ball.r; ball.vy = -Math.abs(ball.vy); spawnParticles(ball.x,ball.y,6,'#fff'); }
+
+  // paddle collisions
+  function hitPaddle(p, isPlayer){
+    if(ball.x - ball.r < p.x + p.w && ball.x + ball.r > p.x && ball.y > p.y && ball.y < p.y + p.h){
+      const rel = (ball.y - (p.y + p.h/2))/(p.h/2);
+      const ang = rel * (Math.PI/3);
+      const speed = Math.min(ball.speed*1.06, 900);
+      ball.speed = speed;
+      ball.vx = (isPlayer ? 1 : -1) * Math.cos(ang)*speed;
+      ball.vy = Math.sin(ang)*speed;
+      ball.x = isPlayer ? p.x + p.w + ball.r : p.x - ball.r;
+      spawnParticles(ball.x,ball.y,8, p.color);
+    }
+  }
+  hitPaddle(player, true);
+  hitPaddle(cpu, false);
+
+  // score
+  if(ball.x + ball.r < 0){
+    scoreC++; updateScore();
+    if(scoreC>=WIN){ endGame(false); } else { resetRound(true); }
+  }
+  if(ball.x - ball.r > W){
+    scoreP++; updateScore();
+    if(scoreP>=WIN){ endGame(true); } else { resetRound(false); }
+  }
+}
+
+function spawnParticles(x,y,n,color){
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2;
+    particles.push({x,y,vx:Math.cos(a)*rnd(60,200),vy:Math.sin(a)*rnd(60,200),life:rnd(0.3,0.7),color,r:rnd(2,4)});
+  }
+}
+function rnd(a,b){ return a+Math.random()*(b-a); }
+
+function updateScore(){
+  document.getElementById('score').textContent = `Player ${scoreP} — ${scoreC} CPU`;
+}
+
+function endGame(playerWon){
+  state='over';
+  const ov=document.getElementById('overlay');
+  ov.style.display='flex';
+  ov.innerHTML = `<h1>${playerWon?'You Win! 🏆':'CPU Wins 💀'}</h1>
+    <p>Final: Player ${scoreP} — ${scoreC} CPU</p>
+    <button id="againBtn">Play Again</button>`;
+  document.getElementById('againBtn').onclick = ()=>{ resetGame(); };
+}
+
+function draw(){
+  ctx.fillStyle='#0b0f1a';
+  ctx.fillRect(0,0,W,H);
+  // center line
+  ctx.strokeStyle='rgba(255,255,255,0.15)';
+  ctx.setLineDash([10,14]);
+  ctx.beginPath(); ctx.moveTo(W/2,0); ctx.lineTo(W/2,H); ctx.stroke();
+  ctx.setLineDash([]);
+  if(!player){ requestAnimationFrame(loop); return; }
+  // paddles
+  drawPaddle(player);
+  drawPaddle(cpu);
+  // ball trail
+  for(let i=0;i<ball.trail.length;i++){
+    const t=ball.trail[i];
+    ctx.globalAlpha = (i/ball.trail.length)*0.4;
+    ctx.fillStyle='#fff';
+    ctx.beginPath(); ctx.arc(t.x,t.y,ball.r*(i/ball.trail.length),0,Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  // ball
+  ctx.fillStyle='#fff';
+  ctx.beginPath(); ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2); ctx.fill();
+  // pokemon labels
+  ctx.fillStyle=player.color; ctx.font='bold 14px system-ui'; ctx.textAlign='center';
+  ctx.fillText(player.name, player.x+player.w/2, player.y-8);
+  ctx.fillStyle=cpu.color;
+  ctx.fillText(cpu.name, cpu.x+cpu.w/2, cpu.y-8);
+  // particles
+  for(const p of particles){ p.x+=p.vx*dtGlobal; p.y+=p.vy*dtGlobal; p.life-=dtGlobal; p.vy+=200*dtGlobal; }
+  particles = particles.filter(p=>p.life>0);
+  for(const p of particles){
+    ctx.globalAlpha=Math.max(0,p.life);
+    ctx.fillStyle=p.color;
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill();
+    ctx.globalAlpha=1;
+  }
+  // pause overlay
+  if(state==='pause'){
+    ctx.fillStyle='rgba(0,0,0,0.5)';
+    ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#fff'; ctx.font='bold 48px system-ui'; ctx.textAlign='center';
+    ctx.fillText('PAUSED', W/2, H/2);
+  }
+  requestAnimationFrame(loop);
+}
+
+function drawPaddle(p){
+  ctx.fillStyle=p.color;
+  ctx.fillRect(p.x,p.y,p.w,p.h);
+  ctx.strokeStyle='rgba(0,0,0,0.4)';
+  ctx.lineWidth=2;
+  ctx.strokeRect(p.x,p.y,p.w,p.h);
+}
+
+let dtGlobal = 0;
+function loop(now){
+  const dt = Math.min(0.05, (now-lastTime)/1000);
+  lastTime = now;
+  dtGlobal = dt;
+  update(dt);
+  draw();
+}
+requestAnimationFrame(loop);
+
+document.getElementById('playBtn').onclick = ()=>{ resetGame(); };
+})();
+</script>
+</body>
+</html>
+```
+
+Wait, in draw() I reference `dt` in particles update but `dt` is scoped in loop. I used `dtGlobal`. Let me fix: use a global `dt` variable updated in loop. I set `dtGlobal = dt` but draw uses `dt` (undefined). Let me change draw to use `dtGlobal`. Actually update is called before draw in loop, and particles update is in draw. Let me move particle update to update() or use dtGlobal. I'll use dtGlobal in draw. Let me edit `p.life-=dt` and `p.vy+=200*dt` to use dtGlobal. Also `p.x+=p.vx*dt`. Let me edit.<|end|><|start|>start<|channel|><|start|>start<|channel<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name="path">
+/Users/ioanganton/Music/Imperial Daily/apps/web/public/pong.html

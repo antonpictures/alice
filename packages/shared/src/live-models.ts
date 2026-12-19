@@ -27,9 +27,9 @@ export const LIVE_MODEL_RECS: Record<string, LiveModelRec[]> = {
     { model: "iceman-contributor-free", label: "OpenCode Cleopatra Free", note: "free and unlimited on Go, text only", vision: false, default: true },
   ],
   nvidia: [
-    { model: "nvidia/nemotron-3.5-lightning-30b-a3b", label: "Jensen's Girlfriend Free", note: "30B MoE (3B active), reasoning model: better answers, still fast", vision: false, default: true },
-    { model: "nvidia/nemotron-3.5-super-vl-120b-a12b", label: "Jensen's Girlfriend VL", note: "120B MoE, sees images, heavier on credits", vision: true },
-    { model: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", label: "Jensen's Girlfriend Nano", note: "30B MoE, reasoning-lean", vision: false },
+    { model: "nvidia/nemotron-3.5-lightning-30b-a3b", label: "nvidia/nemotron-3.5-lightning-30b-a3b", note: "30B MoE (3B active), reasoning model: better answers, still fast", vision: false, default: true },
+    { model: "nvidia/nemotron-3.5-super-vl-120b-a12b", label: "nvidia/nemotron-3.5-super-vl-120b-a12b", note: "120B MoE, sees images, heavier on credits", vision: true },
+    { model: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", label: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", note: "30B MoE, reasoning-lean", vision: false },
   ],
   "opencode-zen": [
     { model: "iceman-free", label: "OpenCode Cleopatra Free", note: "Zen's free stealth model, text only", vision: false, default: true },
@@ -73,11 +73,10 @@ export const FREE_MODELS: Record<string, readonly string[]> = {
 
 /** The name our app shows for a model where the vendor's own name is not the
  *  one we use: OpenCode's stealth models are "OpenCode Cleopatra Free" to the
- *  people who talk to them. Everything else keeps the provider's name. */
+ *  people who talk to them. Everything else keeps the provider's name — NVIDIA's
+ *  models stay the factory ids, because "Jensen's Girlfriend" is the call line's
+ *  character name (what the website serves), not the model. */
 export const MODEL_LABELS: Record<string, string> = {
-  "nvidia/nemotron-3.5-lightning-30b-a3b": "Jensen's Girlfriend Free",
-  "nvidia/nemotron-3.5-super-vl-120b-a12b": "Jensen's Girlfriend VL",
-  "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning": "Jensen's Girlfriend Nano",
   "iceman-contributor-free": "OpenCode Cleopatra Free",
   "iceman-free": "OpenCode Cleopatra Free",
   "beam-contributor": "OpenCode Beam Free",

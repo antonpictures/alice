@@ -1,0 +1,25 @@
+{
+  "metadata": {
+    "soundFile": "/Users/ioanganton/Music/Imperial Daily/scratch/lipsync-oracle/corpus/07.wav",
+    "duration": 1.97
+  },
+  "mouthCues": [
+    { "start": 0.00, "end": 0.03, "value": "A" },
+    { "start": 0.03, "end": 0.17, "value": "B" },
+    { "start": 0.17, "end": 0.24, "value": "E" },
+    { "start": 0.24, "end": 0.32, "value": "A" },
+    { "start": 0.32, "end": 0.45, "value": "F" },
+    { "start": 0.45, "end": 0.52, "value": "C" },
+    { "start": 0.52, "end": 0.60, "value": "A" },
+    { "start": 0.60, "end": 0.75, "value": "B" },
+    { "start": 0.75, "end": 0.83, "value": "A" },
+    { "start": 0.83, "end": 0.95, "value": "F" },
+    { "start": 0.95, "end": 1.16, "value": "D" },
+    { "start": 1.16, "end": 1.30, "value": "B" },
+    { "start": 1.30, "end": 1.44, "value": "C" },
+    { "start": 1.44, "end": 1.52, "value": "A" },
+    { "start": 1.52, "end": 1.63, "value": "C" },
+    { "start": 1.63, "end": 1.77, "value": "H" },
+    { "start": 1.77, "end": 1.97, "value": "X" }
+  ]
+}

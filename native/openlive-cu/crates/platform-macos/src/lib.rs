@@ -254,6 +254,37 @@ fn require_hit(target: &Resolved, at: (f64, f64)) -> Result<(), CuError> {
 const UNASSERTED: &str = "the element's own action ran; whether it did what was meant shows in the state below";
 const POSTED: &str = "input was posted to the screen and cannot be read back; check the state below";
 
+/// Refuse a control the app itself says is off: the action would do nothing,
+/// and the model would read the unchanged state as a failure to retry.
+fn require_enabled(el: &AXUIElement, index: usize) -> Result<(), CuError> {
+    if ax::boolean(el, "AXEnabled") == Some(false) {
+        return Err(CuError::new(ErrorCode::ElementNotClickable, format!(
+            "element {index} is disabled, so the action would do nothing; look again for a control that is on",
+        )));
+    }
+    Ok(())
+}
+
+/// The focused element, for the checks typing needs. An app that reports none
+/// (some Electron apps) is not refused for it.
+fn focused(target: &Resolved) -> Option<Element> {
+    // SAFETY: AX element for a live pid.
+    let app = unsafe { AXUIElement::new_application(target.app.pid) };
+    ax::element(&app, "AXFocusedUIElement")
+}
+
+/// Refuse typing while the focused control is disabled: the keys would go
+/// nowhere and the model would think it had typed.
+fn require_typing_enabled(target: &Resolved) -> Result<(), CuError> {
+    match focused(target) {
+        Some(el) if ax::boolean(&el, "AXEnabled") == Some(false) => Err(CuError::new(
+            ErrorCode::ElementNotClickable,
+            "the focused control is disabled, so typing would go nowhere; click into a field first",
+        )),
+        _ => Ok(()),
+    }
+}
+
 /// Replace the selection in the focused text element through AXValue, and read it back.
 fn replace_selection(target: &Resolved, text: &str) -> Option<ActionReport> {
     // SAFETY: AX element for a live pid.
@@ -391,6 +422,7 @@ impl Backend for MacBackend {
         match action {
             Action::Click { at: ClickAt::Element(i), button, count: 1 } if *button != Button::Middle => {
                 let el = self.element(target, *i)?;
+                require_enabled(el, *i)?;
                 let tries: &[&str] = if *button == Button::Right { &["AXShowMenu"] } else { &["AXPress", "AXConfirm", "AXOpen"] };
                 if let Some(done) = tries.iter().find(|a| ax::perform(el, a)) {
                     return Ok(ActionReport::new("accessibility", *done, false).with_detail(UNASSERTED));
@@ -410,6 +442,7 @@ impl Backend for MacBackend {
             }
             Action::SecondaryAction { element, action: wanted } => {
                 let el = self.element(target, *element)?;
+                require_enabled(el, *element)?;
                 let names = ax::actions(el);
                 let Some(name) = names.iter().find(|a| a.eq_ignore_ascii_case(wanted) || pretty_action(a).eq_ignore_ascii_case(wanted.trim())) else {
                     return Err(CuError::new(ErrorCode::ActionNotSupported, format!(
@@ -422,8 +455,13 @@ impl Backend for MacBackend {
                 }
                 Ok(ActionReport::new("accessibility", name.clone(), false).with_detail(UNASSERTED))
             }
-            Action::SetValue { element, value } => set_value(self.element(target, *element)?, *element, value),
+            Action::SetValue { element, value } => {
+                let el = self.element(target, *element)?;
+                require_enabled(el, *element)?;
+                set_value(el, *element, value)
+            }
             Action::TypeText { text } => {
+                require_typing_enabled(target)?;
                 if let Some(done) = replace_selection(target, text) {
                     return Ok(done);
                 }
@@ -433,6 +471,7 @@ impl Backend for MacBackend {
                 Ok(synthetic("typeText"))
             }
             Action::PasteText { text } => {
+                require_typing_enabled(target)?;
                 if let Some(done) = replace_selection(target, text) {
                     return Ok(done);
                 }

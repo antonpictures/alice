@@ -54,12 +54,12 @@ async function deeperFacts(lines: string[], chatId: string): Promise<Fact[]> {
   if (!live.model || (!live.apiKey && !live.provider.keyless)) return quickFacts(lines, chatId);
   try {
     const messages = [
-      { role: "system" as const, text: "You consolidate a person's memories for one computer. From the transcript, return ONLY durable facts about the human owner, one per line, as `kind|text` where kind is person, object, event, preference or fact. Name, age, preferences, people, and objects the owner brought up matter. Background chatter, screen descriptions nobody asked about, and guesses do not. Never invent. Empty output is fine." },
+      { role: "system" as const, text: "You consolidate a person's memories for one computer. From the transcript, return ONLY durable facts about the human owner and the people they name, one per line, as `kind|text` where kind is person, event, preference or fact. People, relationships, ages, dates, commitments and preferences matter. Do not store things/objects as memories, and never turn a verb phrase into a person: a person entry must start with a real name or 'The user'. Background chatter, screen descriptions nobody asked about, and guesses do not. Never invent. Empty output is fine." },
       { role: "user" as const, text: lines.join("\n").slice(0, 6000) },
     ];
     const turn = await collectTurn(streamProvider(live.provider, live.apiKey ?? undefined, { model: live.model, messages, tools: [], maxTokens: 256 }, new AbortController().signal), () => {});
     const parsed = (turn.text ?? "").split("\n").flatMap((line) => {
-      const m = line.match(/^\s*(person|object|event|preference|fact)\s*\|\s*(.+?)\s*$/i);
+      const m = line.match(/^\s*(person|event|preference|fact)\s*\|\s*(.+?)\s*$/i);
       const fact = m ? { kind: m[1]!.toLowerCase() as Fact["kind"], text: m[2]!.trim(), chatId } : null;
       return fact && durableFact(fact) ? [fact] : [];
     });

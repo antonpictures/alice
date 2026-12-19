@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlarmClock, Bell, Blocks, BookOpen, Folder, Globe, MessageCircle, Monitor, Plug, Search, ShieldQuestion, Sparkles, SquareTerminal, Type, Undo2, Zap, type LucideIcon } from "lucide-react";
+import { AlarmClock, Bell, Blocks, BookOpen, Briefcase, Folder, Globe, MessageCircle, Monitor, Plug, Search, ShieldQuestion, Sparkles, SquareTerminal, Type, Undo2, Zap, type LucideIcon } from "lucide-react";
 import { ToolGlyph } from "@/components/live/ToolGlyph";
 import type { CapabilitiesWire, EditWire, OnDemandMode, ReminderWire, ToolGroupWire } from "@companion/shared";
 import { api } from "@/lib/api";
@@ -16,7 +16,7 @@ import { BuiltInBadge, NoMatch, OneLine, QueryState, card, grid2, msg, tile } fr
 export const capabilitiesQuery = { queryKey: ["capabilities"], queryFn: api.capabilities };
 
 // The agent names an icon; one it does not know yet still draws.
-const ICONS: Record<string, LucideIcon> = { monitor: Monitor, folder: Folder, globe: Globe, type: Type, sparkles: Sparkles, terminal: SquareTerminal, bell: Bell, search: Search, undo: Undo2, book: BookOpen, plug: Plug, alarm: AlarmClock, "message-circle": MessageCircle };
+const ICONS: Record<string, LucideIcon> = { monitor: Monitor, folder: Folder, globe: Globe, type: Type, sparkles: Sparkles, terminal: SquareTerminal, bell: Bell, search: Search, undo: Undo2, book: BookOpen, plug: Plug, alarm: AlarmClock, briefcase: Briefcase, "message-circle": MessageCircle };
 // Chips a card shows before "+N": about two short lines at the card's narrowest.
 const CHIPS = 4;
 // Upcoming timers and reminders the Reminders card lists before "and N more".
@@ -56,6 +56,27 @@ function useSetOnDemand() {
   };
 }
 
+/** The standing "always allow": when on, nothing in a call asks first -
+ *  Imperial Daily's own tools and the coding agent's permission requests. */
+function AlwaysAllow() {
+  const qc = useQueryClient();
+  const { data } = useQuery({ queryKey: ["settings"], queryFn: api.settings });
+  const on = data?.alwaysAllowDefault === "1";
+  const flip = () => void api.updateSettings({ alwaysAllowDefault: on ? "0" : "1" })
+    .then(() => qc.invalidateQueries({ queryKey: ["settings"] }))
+    .catch(() => toast("Couldn’t save that setting. Try again."));
+  return (
+    <div id="set-capabilities-always-allow" className={cn(card, "flex-row flex-wrap items-center gap-3 p-card-x")}>
+      <span className={tile}><ShieldQuestion aria-hidden /></span>
+      <span className="flex min-w-0 flex-1 basis-48 flex-col">
+        <span className="text-body font-medium text-foreground">Always allow actions</span>
+        <OneLine text="No action asks first in a call: both Imperial Daily's tools and the coding agent's own permission requests run. Applies from the next turn." className="text-label text-muted-foreground" />
+      </span>
+      <Switch on={on} onFlip={flip} />
+    </div>
+  );
+}
+
 /** Imperial Daily's own tools, in the groups they switch in. */
 export function ToolsSettings() {
   const { data, isLoading, error, refetch, isFetching } = useQuery({ ...capabilitiesQuery, retry: 1, refetchOnWindowFocus: true });
@@ -71,6 +92,7 @@ export function ToolsSettings() {
         <InfoTip label="All built in. Turn off what you never need. A switch applies from the next turn." />
       </div>
       <QueryState loading={isLoading} error={error} retrying={isFetching} onRetry={() => void refetch()} />
+      <AlwaysAllow />
       {filter.trim() && data && shown.length === 0 && <NoMatch what="tool" query={filter} />}
       {shown.length > 0 && (
         <div className={grid2}>
@@ -159,7 +181,7 @@ function Upcoming() {
   return (
     <div className="flex flex-col gap-1.5 border-t border-border pt-2.5">
       <span className="text-caption text-muted-foreground">Upcoming</span>
-      {data.items.length === 0 && <OneLine text="Nothing yet. Ask in a call or in Flow, like “remind me at 6 to call the bank”." className="text-label text-faint" />}
+      {data.items.length === 0 && <OneLine text="Nothing yet. Ask in a call or in Computer Use, like “remind me at 6 to call the bank”." className="text-label text-faint" />}
       {data.items.slice(0, UPCOMING).map((r) => (
         <div key={r.id} className="flex min-w-0 items-center gap-2">
           <span className="flex min-w-0 flex-1 flex-col">

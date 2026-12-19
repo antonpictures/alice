@@ -1,4 +1,12 @@
-import type { Provider, ChatMessage, ConnectorWire, ConnectorPatch, ConnectorImportSource, SkillListWire, SkillWire, SkillImportSource, MemoryWire, CapabilitiesWire, OnDemandMode, RemindersWire, EditsWire, CharacterWire, FileEntry } from "@companion/shared";
+import type { Provider, ChatMessage, ConnectorWire, ConnectorPatch, ConnectorImportSource, SkillListWire, SkillWire, SkillImportSource, MemoryWire, CapabilitiesWire, OnDemandMode, RemindersWire, EditsWire, CharacterWire, FileEntry, BotsWire, BotWire, BotRunWire, BotTriggerWire, BotSchedule, BotPatch } from "@companion/shared";
+
+/** What the New bot form sends: a template fills the rest server-side. */
+export interface CreateBotInput {
+  name: string; purpose?: string; templateId?: string; characterId?: string;
+  agentId?: string | null; providerId?: string | null; model?: string | null; effort?: string | null;
+  folder?: string; approval?: "auto" | "ask"; skills?: { id: string; name: string; text: string }[];
+  avatar?: string; schedule?: BotSchedule | null;
+}
 import { providerKeyChanged, seedServerSettings, serverSettingsChanged } from "./settingChanges";
 import { getHistory } from "./historyConditional";
 
@@ -18,6 +26,8 @@ export interface AppSettings {
   characterVoices?: string;
   /** "1" lets calls use cloned voices; "0" keeps every character on its stock voice. Unset: on for the desktop, off on the website. */
   clonedVoices?: string;
+  /** "1" = no action asks first in a call: Imperial Daily's own tools and the coding agent's own permission requests both run. Unset or "0": ask. */
+  alwaysAllowDefault?: string;
   liveProviderId?: string;
   liveEffort?: string;
   /** Where the local Ollama server listens. Unset is http://localhost:11434. */
@@ -185,4 +195,21 @@ export const api = {
   /** Recent edits Imperial Daily's file tools made, newest first. Undoing answers with the new list. */
   edits: () => fetch("/api/edits").then(j<EditsWire>),
   undoEdit: (id: string) => fetch(`/api/edits/${encodeURIComponent(id)}/undo`, { method: "POST", headers: JSON_TYPE, body: "{}" }).then(j<EditsWire>),
+
+  // ── Bots ────────────────────────────────────────────────────────────────
+  /** Bots, their triggers and newest runs, in one read (polled while the panel is open). */
+  bots: () => fetch("/api/bots").then(j<BotsWire>),
+  bot: (id: string) => fetch(`/api/bots/${encodeURIComponent(id)}`).then(j<{ bot: BotWire; triggers: BotTriggerWire[]; runs: BotRunWire[] }>),
+  createBot: (input: CreateBotInput) => fetch("/api/bots", { method: "POST", headers: JSON_TYPE, body: JSON.stringify(input) }).then(j<{ bot: BotWire }>),
+  updateBot: (id: string, patch: BotPatch) => fetch(`/api/bots/${encodeURIComponent(id)}`, { method: "PATCH", headers: JSON_TYPE, body: JSON.stringify(patch) }).then(j<{ bot: BotWire }>),
+  deleteBot: (id: string) => fetch(`/api/bots/${encodeURIComponent(id)}`, { method: "DELETE" }).then(j<{ ok: boolean }>),
+  runBot: (id: string, prompt?: string) => fetch(`/api/bots/${encodeURIComponent(id)}/runs`, { method: "POST", headers: JSON_TYPE, body: JSON.stringify({ prompt }) }).then(j<{ run: BotRunWire }>),
+  answerBotRun: (runId: string, optionId: string) => fetch(`/api/bots/runs/${encodeURIComponent(runId)}/answer`, { method: "POST", headers: JSON_TYPE, body: JSON.stringify({ optionId }) }).then(j<BotRunWire>),
+  stopBotRun: (runId: string) => fetch(`/api/bots/runs/${encodeURIComponent(runId)}/stop`, { method: "POST", headers: JSON_TYPE, body: "{}" }).then(j<BotRunWire>),
+  addBotTrigger: (id: string, input: { kind: "schedule"; schedule: BotSchedule; prompt?: string } | { kind: "webhook"; prompt?: string }) =>
+    fetch(`/api/bots/${encodeURIComponent(id)}/triggers`, { method: "POST", headers: JSON_TYPE, body: JSON.stringify(input) }).then(j<{ trigger: BotTriggerWire }>),
+  updateBotTrigger: (id: string, triggerId: string, patch: { enabled?: boolean; schedule?: BotSchedule; prompt?: string }) =>
+    fetch(`/api/bots/${encodeURIComponent(id)}/triggers/${encodeURIComponent(triggerId)}`, { method: "PATCH", headers: JSON_TYPE, body: JSON.stringify(patch) }).then(j<{ trigger: BotTriggerWire }>),
+  deleteBotTrigger: (id: string, triggerId: string) =>
+    fetch(`/api/bots/${encodeURIComponent(id)}/triggers/${encodeURIComponent(triggerId)}`, { method: "DELETE" }).then(j<{ ok: boolean }>),
 };

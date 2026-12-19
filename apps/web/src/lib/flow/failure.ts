@@ -57,7 +57,7 @@ export const cliToggleExamples = (launchPath?: string | null) => [
 ];
 
 const INPUT_FIXES: Partial<Record<InputAccess, { title: string; detail: string; command?: string }>> = {
-  not_in_group: { title: "Flow can't read your keyboard", detail: "Linux keeps keyboards behind the input group. Add yourself to it, then sign out and back in.", command: INPUT_GROUP_COMMAND },
+  not_in_group: { title: "Computer Use can't read your keyboard", detail: "Linux keeps keyboards behind the input group. Add yourself to it, then sign out and back in.", command: INPUT_GROUP_COMMAND },
   needs_relogin: { title: "Sign out and back in", detail: "You're in the input group, but this login session started before that. Sign out and back in, then check again." },
   no_devices: { title: "No keyboard found", detail: "Imperial Daily sees no keyboard under /dev/input. Check that one is connected and that /dev/input is available to this session." },
   sandboxed: { title: "A sandbox is hiding the keyboard", detail: "Flatpak and Snap keep apps away from /dev/input. Run the Imperial Daily AppImage outside a sandbox." },
@@ -66,7 +66,7 @@ const INPUT_FIXES: Partial<Record<InputAccess, { title: string; detail: string; 
 /** The words and the one command for a Linux key listener that cannot read the keyboard. Null when the cause is unknown. */
 export const inputFix = (a: InputAccess | null | undefined) => (a ? INPUT_FIXES[a] ?? null : null);
 
-const LINUX_INPUT_FIX = "Flow reads the keyboard from /dev/input, which takes the input group: run `sudo usermod -aG input $USER`, sign out and back in, then try again.";
+const LINUX_INPUT_FIX = "Computer Use reads the keyboard from /dev/input, which takes the input group: run `sudo usermod -aG input $USER`, sign out and back in, then try again.";
 
 /**
  * The most blocking truth first: a hook that never installed beats a missing
@@ -81,12 +81,12 @@ export function deriveFailure(h: FlowHealth): FlowFailure | null {
     const fix = h.platform === "linux" ? inputFix(h.inputAccess) : null;
     if (fix) return { code: "hook_failed", title: fix.title, detail: fix.command ? `${fix.detail} Run \`${fix.command}\`.` : fix.detail, actionLabel: "Try again" };
     const detail = h.platform === "linux" ? `${h.hookError.replace(/[.!?]?$/, ".")} ${LINUX_INPUT_FIX}` : h.hookError;
-    return { code: "hook_failed", title: "Flow's key listener stopped", detail, actionLabel: "Try again" };
+    return { code: "hook_failed", title: "Computer Use's key listener stopped", detail, actionLabel: "Try again" };
   }
   if (h.accessibility === false) {
     return {
       code: "no_accessibility",
-      title: "Flow hears you, but can't type for you",
+      title: "Computer Use hears you, but can't type for you",
       detail: `${h.platform === "darwin" ? "macOS hasn't given Imperial Daily Accessibility access" : "Your system hasn't given Imperial Daily input access"}, so nothing can be typed. Your words are still here.`,
       actionLabel: h.platform === "darwin" ? "Allow Accessibility" : "Allow input access",
     };
@@ -102,7 +102,7 @@ export function deriveFailure(h: FlowHealth): FlowFailure | null {
     return {
       code: "no_provider",
       title: "Nothing is set to answer yet",
-      detail: "Flow needs your API key, or a coding agent to answer. Nothing was sent anywhere.",
+      detail: "Computer Use needs your API key, or a coding agent to answer. Nothing was sent anywhere.",
       actionLabel: h.readyAgent ? `Use ${h.readyAgent}` : "Add an API key",
       fix: h.readyAgent ? "use_agent" : "add_key",
       alts: [...(h.readyAgent ? [{ id: "add_key" as const, label: "Add an API key" }] : []), { id: "pick_brain", label: "Pick a brain" }],
@@ -127,7 +127,7 @@ export function modelsOffer(models: string[], bytes: number | null): FlowFailure
   return {
     code: "models_missing",
     title: "Download the voice models first?",
-    detail: `Flow and Dictate listen on this device, so they need the ${listed(models)} ${models.length > 1 ? "models" : "model"} once${size ? `, ${size}` : ""}. ${WEIGHTS_WHERE}`,
+    detail: `Computer Use and Dictate listen on this device, so they need the ${listed(models)} ${models.length > 1 ? "models" : "model"} once${size ? `, ${size}` : ""}. ${WEIGHTS_WHERE}`,
     actionLabel: "Download",
   };
 }
@@ -135,7 +135,7 @@ export function modelsOffer(models: string[], bytes: number | null): FlowFailure
 /** The offer, agreed to: how far the download is. Nothing to press but Close. */
 export function modelsDownloading(loaded: number, total: number): FlowFailure {
   const size = aboutSize(total || null);
-  return { code: "models_missing", title: "Downloading the voice models", detail: `${total ? Math.round((100 * loaded) / total) : 0}%${size ? ` of ${size}` : ""}. Flow opens as soon as they're ready.` };
+  return { code: "models_missing", title: "Downloading the voice models", detail: `${total ? Math.round((100 * loaded) / total) : 0}%${size ? ` of ${size}` : ""}. Computer Use opens as soon as they're ready.` };
 }
 
 /** A download the open session needs after an engine or language switch, or
@@ -206,13 +206,13 @@ export function turnFailure(message: string, agent = false, code?: ErrorClass): 
 /** Who the key listener and keyboard helper are named for: one mode on its own
  *  home and settings, both on a screen they share. */
 export type KeyUser = "flow" | "dictate" | "shared";
-const KEY_USER = { flow: "Flow", dictate: "Dictate", shared: "Imperial Daily" } as const;
+const KEY_USER = { flow: "Computer Use", dictate: "Dictate", shared: "Imperial Daily" } as const;
 
 /** The words for an ol-input addon that did not load, shared by the orb, the
  *  homes and settings. The raw loader error stays behind a disclosure. */
 export function addonProblem(packaged: boolean, user: KeyUser): { title: string; detail: string } {
   const name = KEY_USER[user];
-  const needs = user === "shared" ? "Flow and Dictate need" : `${name} needs`;
+  const needs = user === "shared" ? "Computer Use and Dictate need" : `${name} needs`;
   return packaged
     ? { title: `${name} can't hear the keyboard`, detail: `A part of Imperial Daily that ${needs} didn't load. Reinstalling Imperial Daily puts it back.` }
     : { title: `${name}'s keyboard helper isn't built`, detail: "Run pnpm native:build in the repo, then try again. No restart needed." };
@@ -222,6 +222,6 @@ export function addonProblem(packaged: boolean, user: KeyUser): { title: string;
  *  cannot work here, in the same words the orb uses. "" while it can. */
 export function keyListenerNote(c: { hookError: string | null; wayland: boolean } | null, user: KeyUser): string {
   if (c?.hookError) return `${KEY_USER[user]}'s key listener stopped: ${c.hookError}`;
-  if (c?.wayland) return `On Wayland the double tap reaches ${user === "shared" ? "Flow and Dictate" : KEY_USER[user]} only when Imperial Daily can read /dev/input, which takes the input group. Chat and calls in the Imperial Daily window work either way.`;
+  if (c?.wayland) return `On Wayland the double tap reaches ${user === "shared" ? "Computer Use and Dictate" : KEY_USER[user]} only when Imperial Daily can read /dev/input, which takes the input group. Chat and calls in the Imperial Daily window work either way.`;
   return "";
 }

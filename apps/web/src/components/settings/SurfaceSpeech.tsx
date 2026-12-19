@@ -21,7 +21,7 @@ import { SttStage, TtsStage, useNativeEngines, variantStatus } from "./PipelineS
 // the engines this surface would run on; the owner renderer applies the same
 // picks (lib/flow/voice.ts) to every read of the pipeline.
 
-const NAME: Record<Surface, string> = { flow: "Flow", dictate: "Dictate" };
+const NAME: Record<Surface, string> = { flow: "Computer Use", dictate: "Dictate" };
 
 type Save = (patch: FlowConfigPatch) => void;
 type SpeechIn = FlowConfig["voice"]["stt"];
@@ -124,7 +124,7 @@ export function SurfaceSpeech({ id, surface, config, save }: { id: string; surfa
 
   return (
     <Section id={id} title={flow ? "Hearing and voice" : "Hearing"}
-      desc={flow ? "What Flow hears with and speaks with. Chat's, or its own." : "What Dictate hears with. Chat's, or its own."}>
+      desc={flow ? "What Computer Use hears with and speaks with. Chat's, or its own." : "What Dictate hears with. Chat's, or its own."}>
       <div className="flex flex-col gap-5">
         <Devices flow={flow} config={config} save={save} />
         <Choice id={`${id}-stt`} label="Speech to text" name={name} own={stt.override}

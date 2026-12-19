@@ -77,7 +77,73 @@ export function getDb(): DatabaseSync {
   if (!cols.some((c) => c.name === "owner")) {
     db.exec(`ALTER TABLE chats ADD COLUMN owner TEXT NOT NULL DEFAULT 'local'`);
   }
+  // Every model that answered a turn in the chat, as a JSON array: a call may
+  // switch characters (and so models) mid-talk, and the history row keeps them all.
+  if (!cols.some((c) => c.name === "models")) {
+    db.exec(`ALTER TABLE chats ADD COLUMN models TEXT`);
+  }
   db.exec(`CREATE INDEX IF NOT EXISTS idx_chats_owner ON chats(owner, COALESCE(updated_at, created_at))`);
+  // Bots: saved teammates with a job, a folder and triggers. A run is one
+  // conversation started by a person, a schedule or a webhook; its chat row
+  // keeps the transcript, so History shows bot work like any other call.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS bots (
+      id           TEXT PRIMARY KEY,
+      owner        TEXT NOT NULL DEFAULT 'local',
+      name         TEXT NOT NULL,
+      purpose      TEXT NOT NULL DEFAULT '',
+      template_id  TEXT,
+      character_id TEXT,
+      agent_id     TEXT,
+      provider_id  TEXT,
+      model        TEXT,
+      effort       TEXT,
+      folder       TEXT NOT NULL DEFAULT '',
+      approval     TEXT NOT NULL DEFAULT 'auto',
+      skills       TEXT NOT NULL DEFAULT '[]',
+      memory       TEXT NOT NULL DEFAULT '',
+      avatar       TEXT,
+      enabled      INTEGER NOT NULL DEFAULT 1,
+      created_at   TEXT NOT NULL,
+      updated_at   TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_bots_owner ON bots(owner, created_at);
+    CREATE TABLE IF NOT EXISTS bot_triggers (
+      id          TEXT PRIMARY KEY,
+      bot_id      TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE,
+      kind        TEXT NOT NULL,
+      enabled     INTEGER NOT NULL DEFAULT 1,
+      schedule    TEXT,
+      prompt      TEXT,
+      token       TEXT,
+      next_run_at TEXT,
+      last_run_at TEXT,
+      created_at  TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_bot_triggers_due ON bot_triggers(enabled, next_run_at);
+    CREATE INDEX IF NOT EXISTS idx_bot_triggers_bot ON bot_triggers(bot_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_bot_triggers_token ON bot_triggers(token) WHERE token IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS bot_runs (
+      id          TEXT PRIMARY KEY,
+      bot_id      TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE,
+      chat_id     TEXT NOT NULL,
+      trigger_id  TEXT,
+      source      TEXT NOT NULL,
+      prompt      TEXT NOT NULL,
+      status      TEXT NOT NULL,
+      approved    INTEGER NOT NULL DEFAULT 0,
+      pending_ask TEXT,
+      result      TEXT,
+      error       TEXT,
+      worktree    TEXT,
+      branch      TEXT,
+      created_at  TEXT NOT NULL,
+      started_at  TEXT,
+      ended_at    TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_bot_runs_bot ON bot_runs(bot_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_bot_runs_status ON bot_runs(status);
+  `);
   migrateConversationsJson(db);
   return db;
 }

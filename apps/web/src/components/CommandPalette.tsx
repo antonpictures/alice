@@ -24,7 +24,7 @@ type PaletteCommand = Command & { icon: LucideIcon };
 
 /** Focus Flow's or Dictate's History search once its home has slid in. Held
  *  for a second: the palette's focus trap hands focus back as it closes. */
-function focusHistorySearch(mode: "flow" | "dictate") {
+function focusHistorySearch(mode: "chat" | "flow" | "dictate") {
   let frames = 0;
   const hold = () => {
     const el = document.querySelector<HTMLInputElement>(`[data-history-search="${mode}"]`);
@@ -102,14 +102,13 @@ function Palette({ onNewChat, onClose }: { onNewChat: () => void; onClose: () =>
       run: () => ui.setShortcutsOpen(true) });
     out.push({ id: "theme", label: "Toggle theme", group: "Actions", icon: SunMoon, keywords: "dark light appearance",
       hint: resolvedTheme === "dark" ? "Now dark" : "Now light", run: () => setTheme(resolvedTheme === "dark" ? "light" : "dark") });
-    // Each mode's History. The switch is hidden while the lobby or a call is up,
-    // so only Chat's, whose drawer opens over them, stays. The website has no
-    // Flow or Dictate at all, so it lists only Chat's.
+    // Each mode's History: Chat's Recents on its home, Computer Use's below its
+    // own. The website has no Computer Use at all, so it lists only Chat's.
     for (const m of ["chat", "flow"] as const satisfies readonly AppMode[]) {
       if (liveOpen && m !== "chat") continue;
       if (isHosted() && m !== "chat") continue;
       out.push({ id: `history-${m}`, label: m === "chat" ? "Open conversations" : `Open ${MODE_LABEL[m]} history`, group: "Actions", icon: History, keywords: "history past sessions conversations dictations resume search",
-        run: () => { leaveSettings(); if (!chatShown || m !== "chat") ui.setMode(m); if (m === "chat") ui.setHistoryOpen(true); else focusHistorySearch(m); } });
+        run: () => { leaveSettings(); if (!chatShown || m !== "chat") ui.setMode(m); focusHistorySearch(m); } });
     }
     out.push({ id: "report", label: "Report a problem", group: "Actions", icon: LifeBuoy, keywords: "bug issue github feedback broken help",
       hint: "Opens a GitHub issue", run: () => void reportProblem(brainId) });

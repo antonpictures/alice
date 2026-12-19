@@ -7,7 +7,7 @@ import { classifyError, decodeStreamFrame, flowContextSchema, liveClientMsgSchem
 import { FlowSession as FlowStoreSession, flowBrain, keepSessions, loadSession, readFlowConfig, sessionPath, updateFlowConfig, type DefaultBrainSettings, type FlowConfig } from "@companion/flow-store";
 import { getAllSettings } from "@companion/db";
 import { AcpBrain, LocalBrain } from "../flow/brain.js";
-import { resolveLive, type ResolvedLive } from "../providers.js";
+import { resolveLive, resolveLivePick, type ResolvedLive } from "../providers.js";
 import { serveMcp } from "../capabilities/mcp.js";
 import { registry } from "../capabilities/registry.js";
 import { offerOf } from "../capabilities/dispatch.js";
@@ -28,6 +28,7 @@ import { ForwardOnlyInsertion } from "../capabilities/text.js";
 import type { Approve, ContextProvider, FlowContext, OverlayMark, Pace, PacePort, Session } from "../capabilities/types.js";
 import type { Brain, Msg } from "../flow/types.js";
 import { log } from "../log.js";
+import { broadestAllow } from "./always-allow.js";
 import { cancelledText, sentAside } from "../turn.js";
 import { hearReminders, liveSockets, type ReminderMsg } from "../reminders/fire.js";
 import { narrationEnabled, wrapEmitWithNarration } from "./narrator.js";
@@ -136,6 +137,9 @@ export function quietModeId(meta: AgentMeta | null): string {
 export const brainMeta = (cfg: FlowConfig, live: () => ResolvedLive = resolveLive, settings: DefaultBrainSettings = getAllSettings()) => {
   const brain = flowBrain(cfg, settings);
   if (brain.kind === "acp") return { kind: "acp", id: brain.agentId, model: brain.agentModel, effort: brain.agentEffort };
+  // Computer Use's own pick, when it has one, is what actually answered.
+  const own = cfg.brain.override && cfg.brain.providerId ? resolveLivePick(cfg.brain.providerId, cfg.brain.model, cfg.brain.effort) : null;
+  if (own) return { kind: "api", id: own.provider.id, model: own.model, effort: own.effort ?? "" };
   const { provider, model, effort } = live();
   return { kind: "api", id: provider.id, model, effort: effort ?? "" };
 };
@@ -242,7 +246,10 @@ export class FlowLiveSession {
    *  of the turn that was cut. */
   private replyTurn: number | undefined;
   private messages: Msg[] = [];
-  private brain: Brain = new LocalBrain();
+  private brain: Brain = new LocalBrain(() => this.ownLive ?? resolveLive());
+  /** Computer Use's own API-mode pick while it has one, so a turn here never
+   *  borrows Chat's provider, model or effort. */
+  private ownLive: ResolvedLive | null = null;
   /** The coding-agent brain and the MCP server publishing Flow's tools to it. */
   private agent: Agent | null = null;
   /** The model already pushed to `agent`, so a change in settings is applied
@@ -789,10 +796,15 @@ export class FlowLiveSession {
    */
   private async brainFor(cfg: FlowConfig, signal: AbortSignal): Promise<Brain> {
     const brain = flowBrain(cfg, getAllSettings());
+    // Its own API pick, when it made one: the same provider, key and model
+    // Settings > Computer Use shows, never Chat's.
+    this.ownLive = cfg.brain.override && brain.kind === "api" && cfg.brain.providerId
+      ? resolveLivePick(cfg.brain.providerId, cfg.brain.model, cfg.brain.effort)
+      : null;
     const agentId = brain.kind === "acp" && isAgentId(brain.agentId) ? brain.agentId : null;
     if (!agentId) {
       if (this.agent) void this.dropAgent();
-      return this.brain instanceof LocalBrain ? this.brain : (this.brain = new LocalBrain());
+      return this.brain instanceof LocalBrain ? this.brain : (this.brain = new LocalBrain(() => this.ownLive ?? resolveLive()));
     }
     if (this.agent && this.brain.id === agentId) {
       await this.applyAgentModel(brain.agentModel);
@@ -908,8 +920,8 @@ export class FlowLiveSession {
    */
   private answerForAgent(question: string, options: PermissionAskOption[], toolCallId: string | undefined, signal: AbortSignal): Promise<string> {
     if (this.consented) {
-      const allow = options.find((o) => o.kind === "allow_always") ?? options.find((o) => !o.kind?.startsWith("reject"));
-      if (allow) { permissionFact("flow", "auto_allowed"); return Promise.resolve(allow.id); }
+      const allow = broadestAllow(options);
+      if (allow) { permissionFact("flow", "auto_allowed"); return Promise.resolve(allow); }
     }
     const turn = this.ac?.signal ?? signal;
     return this.ask(question, turn, options, toolCallId).then((id) => {

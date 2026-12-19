@@ -45,9 +45,9 @@ export function HowYouTalk() {
       </ListGroup>
 
       {isDesktop && (
-        <ListGroup>
-          <KeyRow role="flowKey" id="set-general-flow-key" label="Open Computer Use" detail="Double-tap." fallback="ctrl" talk={talk} save={save} />
-        </ListGroup>
+        <p className="text-label text-muted-foreground">
+          Tap “{keyName(talk.flowKey, desktopPlatform)}” twice to talk to your computer from anywhere.
+        </p>
       )}
       {listener && <StatusDot tone={caps?.hookError ? "danger" : "arc"}>{listener}</StatusDot>}
       {error && <p className="text-label text-destructive-text">{error}</p>}
@@ -74,7 +74,7 @@ type Side = (typeof SIDES)[number]["id"];
  * kept only when it is a key the hook can watch and clashes with neither other
  * key; otherwise the row says why. Every outcome is announced.
  */
-function KeyRow({ role, id, label, detail, fallback, talk, save }: {
+export function KeyRow({ role, id, label, detail, fallback, talk, save }: {
   role: TalkKey; id: string; label: string; detail: string; fallback: string; talk: Talk; save: Save;
 }) {
   const [picking, setPicking] = useState(false);

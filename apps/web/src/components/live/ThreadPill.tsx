@@ -12,9 +12,9 @@ import { Button, Tooltip, pill } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import type { HistoryChat } from "@companion/shared";
 
-// The conversation you are in, always on screen. Opens History; + starts a
-// fresh thread. A new thread has no history row until it has said something,
-// and its name is set from your first message.
+// The conversation you are in, always on screen; + starts a fresh thread.
+// A new thread has no history row until it has said something, and its name
+// is set from your first message.
 
 const titleOf = (chats: { chats: HistoryChat[] }[], id: string): string | null => {
   for (const ws of chats) for (const c of ws.chats) if (c.id === id) return c.title || null;
@@ -24,7 +24,6 @@ const titleOf = (chats: { chats: HistoryChat[] }[], id: string): string | null =
 export function ThreadPill({ className }: { className?: string }) {
   const activeChatId = useUi((s) => s.activeChatId);
   const onScreen = useUi(chatOnScreen);
-  const toggleHistory = useUi((s) => s.toggleHistory);
   const defaultAgent = useDefaultAgent();
   const { data: workspaces = [] } = useQuery({
     queryKey: ["history", "v2", "pill", onScreen],
@@ -53,11 +52,10 @@ export function ThreadPill({ className }: { className?: string }) {
   return (
     <span className={cn("flex min-w-0 items-center gap-1", className)}>
       <Tooltip label={title} truncated>
-        <button type="button" onClick={toggleHistory} aria-label={`Conversation: ${title}. Open conversations`}
-          className={cn(pill, "min-w-0 max-w-[18rem] truncate font-medium hover:text-foreground")}>
+        <span className={cn(pill, "min-w-0 max-w-[18rem] truncate font-medium")}>
           <MessagesSquare aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="truncate">{title}</span>
-        </button>
+        </span>
       </Tooltip>
       <Tooltip label="New call">
         <Button variant="call" size="sm" onClick={newChat} aria-label="New call">New Call</Button>

@@ -11,7 +11,7 @@ import { useApiModeChoice } from "@/lib/live/useApiModeChoice";
 import { agentState, API_KEY } from "@/components/settings/WhoAnswers";
 import { useLiveStore } from "@/lib/live/liveStore";
 import { useCallLines } from "@/lib/live/useCallLines";
-import { checkedLineIdFor } from "@/lib/live/castPick";
+import { selectedLineId } from "@/lib/live/castPick";
 import type { AgentId } from "@/lib/live/liveClient";
 import { AgentIcon } from "./AgentIcon";
 import { OpenLiveOrb } from "@/components/OpenLiveOrb";
@@ -92,12 +92,7 @@ export function AgentSelect({ pending = false }: { up?: boolean; pending?: boole
   const providerMatchId = savedLines.find((l) => l.provider && choice.providerId === l.provider && !!l.model && choice.model === l.model)?.id;
   // A key can be cleared while its automatic line is still selected. Never
   // leave the checkmark on a row that is no longer in the roster.
-  const inRows = (id?: string) => !!id && baseRows.some((l) => l.id === id);
-  const checkedLineId = checkedLineIdFor(
-    inRows(activeLine) ? activeLine : undefined,
-    inRows(providerMatchId) ? providerMatchId : undefined,
-    inRows(defaultLine?.id) ? defaultLine?.id : baseRows[0]?.id,
-  );
+  const checkedLineId = selectedLineId(baseRows, activeLine, providerMatchId, defaultLine?.id);
   const menuRows = baseRows.map((l) => {
     // An automatic line is not in the saved Cast JSON; fall back to the live
     // line row so its provider/model detail and pick behave like any other.

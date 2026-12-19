@@ -24,10 +24,10 @@ import { ModeStart, SwitchHole, modeCopy } from "./ModeSwitch";
 
 /** The only keys the key listener acts on, with this person's own. */
 function listensTo(config: FlowConfig | null): string {
-  if (!config) return "Never listens to the keyboard beyond the keys that open Flow and Dictate, and push to talk's.";
+  if (!config) return "Never listens to the keyboard beyond the keys that open Computer Use and Dictate, and push to talk's.";
   const k = liveKeys(config.talk);
   const name = (b: string) => keyName(b, desktopPlatform);
-  const keys = [`${name(k.flow)} for Flow`, ...(config.talk.mode === "ptt" ? [`${name(k.ptt)} to talk`] : [])];
+  const keys = [`${name(k.flow)} for Computer Use`, ...(config.talk.mode === "ptt" ? [`${name(k.ptt)} to talk`] : [])];
   return `Never listens to the keyboard beyond ${keys.length > 1 ? `${keys.slice(0, -1).join(", ")} and ${keys.at(-1)}` : keys[0]}.`;
 }
 
@@ -54,7 +54,7 @@ export function FlowOnboarding({ onDone, config, save }: {
         <span className="min-w-0 flex-1 text-body font-semibold">
           <span className={cn("block truncate", isMacDesktop
             ? "max-w-[calc(50vw_-_var(--mode-switch-w,0px)/2_-_var(--spacing-traffic-lights)_-_var(--spacing)*3)]"
-            : "max-w-[calc(50vw_-_var(--mode-switch-w,0px)/2_-_var(--spacing)*7)]")}>Set up Flow</span>
+            : "max-w-[calc(50vw_-_var(--mode-switch-w,0px)/2_-_var(--spacing)*7)]")}>Set up Computer Use</span>
         </span>
         <SkipSetup asking={asking} onAsk={() => setAsking(true)} onKeep={() => setAsking(false)} onSkip={() => finish("flow_onboarding_skipped")} className="[-webkit-app-region:no-drag]" />
         {isDesktop && <SwitchHole />}
@@ -76,14 +76,14 @@ export function FlowOnboarding({ onDone, config, save }: {
           </summary>
           <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-label text-muted-strong">
             <li>{listensTo(config)}</li>
-            <li>Mic opens only while Flow or Dictate is open. No wake word.</li>
+            <li>Mic opens only while Computer Use or Dictate is open. No wake word.</li>
             <li>No audio is kept.</li>
             <li>Nothing leaves this machine except what your API key&rsquo;s model or coding agent needs to answer.</li>
           </ul>
         </details>
         <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
           <Button variant="primary" size="lg" onClick={() => finish("flow_onboarding_done")}>
-            Start using Flow
+            Start using Computer Use
             <ArrowRight aria-hidden />
           </Button>
         </div>

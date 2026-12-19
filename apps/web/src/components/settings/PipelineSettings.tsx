@@ -115,7 +115,7 @@ function ModelStatus({ cfg, removeKind, scope }: { cfg: PipelineConfig; removeKi
       )}
     </div>
   ) : scope ? (
-    <StatusDot tone="arc">Not downloaded. {scope === "flow" ? "Flow" : "Dictate"} asks before it downloads this one.</StatusDot>
+    <StatusDot tone="arc">Not downloaded. {scope === "flow" ? "Computer Use" : "Dictate"} asks before it downloads this one.</StatusDot>
   ) : (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <Button size="sm" onClick={download} disabled={busy}>

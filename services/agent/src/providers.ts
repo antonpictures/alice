@@ -139,6 +139,16 @@ export function resolveLiveFor(providerId: string, model: string): ResolvedLive 
   return { provider, model: m, apiKey: getProviderKey(provider.id) };
 }
 
+/** One provider's own pick, resolved as the configured pair is: an empty model
+ *  takes the provider's recommended default, so a provider alone is a whole
+ *  answer. Null when the provider is not a known builtin. */
+export function resolveLivePick(providerId: string, model: string, effort: string): ResolvedLive | null {
+  const provider = providerInfo(providerId.trim());
+  if (!provider) return null;
+  const r = resolveApiMode({ liveProviderId: provider.id, liveModel: model.trim(), liveEffort: effort }, listProviders(), (p) => !!envKeyFor(p));
+  return { provider: r.provider, model: r.model, apiKey: getProviderKey(provider.id), effort: r.effort, reasoningOff: r.reasoningOff };
+}
+
 /** Whether a resolved brain can actually take a turn: a model is named, and
  *  it is keyless or a key is at hand. */
 /** Whether a resolved brain can actually take a turn: a model is named, and

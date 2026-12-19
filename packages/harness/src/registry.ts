@@ -43,6 +43,16 @@ export const BUILTIN_PROVIDERS: BuiltinProvider[] = [
     quirks: { noCacheControl: true, noThinking: true, bearerAuth: true },
   },
   {
+    // Pack of Pups (PrismML): a local ternary (PTQ1_S) MoE served by the
+    // patched llama.cpp server on port 8088 (~/pack-of-pups). Keyless OpenAI-
+    // compatible endpoint; model ids are `pack-of-pups` and `pack-of-pups-uncensored`.
+    id: "pups",
+    name: "Pack of Pups (local)",
+    protocol: "openai",
+    baseURL: "http://127.0.0.1:8088/v1",
+    keyless: true,
+  },
+  {
     // Local Ollama. Speaks the OpenAI Responses API (/v1/responses, Ollama
     // v0.13.3+), so the existing "openai" adapter works unchanged. Keyless — the
     // OpenAI SDK requires a token but Ollama ignores it locally. Models come live

@@ -9,18 +9,18 @@ const labels = (state: object) => trayTemplate(state, act).map((i: { label?: str
 
 describe("the tray's status line", () => {
   it("says every state in plain words", () => {
-    expect(statusLine({ ...ready })).toBe("Flow is ready  ·  Double-tap ⌃");
-    expect(statusLine({ ...ready, open: true })).toBe("Flow is open  ·  Double-tap ⌃");
-    expect(statusLine({ ...ready, readiness: "access" })).toBe("Flow needs permission");
-    expect(statusLine({ ...ready, readiness: "stopped" })).toBe("Flow stopped listening");
-    expect(statusLine({ ...ready, readiness: "off" })).toBe("Flow is off");
-    expect(statusLine({ ...ready, readiness: "off", open: true })).toBe("Flow is off");
-    expect(statusLine({ ...ready, readiness: "something new" })).toBe("Flow is off");
+    expect(statusLine({ ...ready })).toBe("Computer Use is ready  ·  Double-tap ⌃");
+    expect(statusLine({ ...ready, open: true })).toBe("Computer Use is open  ·  Double-tap ⌃");
+    expect(statusLine({ ...ready, readiness: "access" })).toBe("Computer Use needs permission");
+    expect(statusLine({ ...ready, readiness: "stopped" })).toBe("Computer Use stopped listening");
+    expect(statusLine({ ...ready, readiness: "off" })).toBe("Computer Use is off");
+    expect(statusLine({ ...ready, readiness: "off", open: true })).toBe("Computer Use is off");
+    expect(statusLine({ ...ready, readiness: "something new" })).toBe("Computer Use is off");
     for (const words of Object.values(STATUS)) expect(words).not.toMatch(/:|\(/);
   });
 
   it("shows the hotkey only once one is registered", () => {
-    expect(statusLine({ ...ready, binding: null })).toBe("Flow is ready");
+    expect(statusLine({ ...ready, binding: null })).toBe("Computer Use is ready");
   });
 });
 
@@ -51,7 +51,7 @@ describe("whose the orb is", () => {
     expect(orbOwner(false, false)).toEqual({ open: false, dictateOpen: false });
     expect(orbOwner(true, true)).toEqual({ open: true, dictateOpen: false });
     const offer = { ...ready, dictate: { on: true, binding: "option" }, ...orbOwner(true, false) };
-    expect(statusLine(offer)).toBe("Flow is ready  ·  Double-tap ⌃");
+    expect(statusLine(offer)).toBe("Computer Use is ready  ·  Double-tap ⌃");
     expect(dictateLine(offer)).toBe("Dictate is open  ·  Double-tap ⌥");
   });
 });
@@ -73,8 +73,8 @@ describe("hotkeyLabel", () => {
 
 describe("trayTemplate", () => {
   it("carries Flow's orb, Settings and Quit, in that order", () => {
-    expect(labels(ready)).toEqual(["Open Alice", "separator", "Start Flow", "separator", "Settings…", "separator", "Quit Alice"]);
-    expect(labels({ ...ready, open: true })).toContain("Stop Flow");
+    expect(labels(ready)).toEqual(["Open Alice", "separator", "Start Computer Use", "separator", "Settings…", "separator", "Quit Alice"]);
+    expect(labels({ ...ready, open: true })).toContain("Stop Computer Use");
   });
 
   it("names the open/quit items after the assistant, defaulting to Alice", () => {
@@ -92,7 +92,7 @@ describe("trayTemplate", () => {
 
   it("runs the action each item names", () => {
     const items = [...trayTemplate(ready, act), ...trayTemplate({ ...ready, open: true }, act)];
-    for (const [label, fn] of [["Open Alice", act.open], ["Start Flow", act.startFlow], ["Stop Flow", act.stopFlow], ["Settings…", act.settings], ["Quit Alice", act.quit]] as const) {
+    for (const [label, fn] of [["Open Alice", act.open], ["Start Computer Use", act.startFlow], ["Stop Computer Use", act.stopFlow], ["Settings…", act.settings], ["Quit Alice", act.quit]] as const) {
       expect(items.find((i: { label?: string }) => i.label === label).click).toBe(fn);
     }
   });

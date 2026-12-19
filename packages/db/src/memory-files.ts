@@ -32,13 +32,26 @@ export function appendTranscript(chatId: string, seq: number, role: MessageRole,
 export interface Fact {
   kind: "person" | "object" | "event" | "preference" | "fact";
   text: string;
+  /** When the claim became true / was learned. Also the dossier's valid_from. */
   at?: string;
+  /** When the claim stopped being current. Absent = still active. */
+  validTo?: string;
+  /** Last time the owner confirmed it. */
+  lastVerified?: string;
   chatId?: string;
   seq?: number;
   source?: string;
   /** Whose fact this is. Unset = written before owners existed: the machine owner's. */
   owner?: string;
 }
+
+/** A fact that is still current at `now`: corrected/expired records stay on
+ *  disk as history but never enter live context. */
+export const activeFact = (f: Fact, now = Date.now()): boolean => {
+  if (!f.validTo) return true;
+  const until = Date.parse(f.validTo);
+  return !Number.isFinite(until) || until > now;
+};
 
 /** A saved fact is visible to its owner — and legacy (unstamped) facts belong
  *  to the machine owner only, never to visitors. */
@@ -54,7 +67,7 @@ function renderFacts(facts: Fact[]): void {
   for (const f of facts) byKind.set(f.kind, [...(byKind.get(f.kind) ?? []), f]);
   const out = ["# What Imperial Daily remembers", "", "One fact per line in `facts.jsonl`. This file is a readable view of it.", ""];
   for (const [kind, list] of byKind) {
-    out.push(`## ${kind}`, ...list.map((f) => `- ${f.text}${f.at ? `  \`${stamp(f.at)}\`` : ""}`), "");
+    out.push(`## ${kind}`, ...list.map((f) => `- ${f.text}${f.at ? `  \`${stamp(f.at)}\`` : ""}${f.validTo ? ` → \`${stamp(f.validTo)}\`` : ""}`), "");
   }
   writeFileSync(resolve(MEMORY_DIR, "facts.md"), out.join("\n"), "utf8");
 }
@@ -64,6 +77,7 @@ function renderFacts(facts: Fact[]): void {
 export const durableFact = (f: Fact): boolean => {
   const t = clean(f.text);
   if (t.length < 15) return false;
+  if (f.kind === "object") return false; // things belong to people; never their own dossier
   if (/^\d{1,2}:\d{2}/.test(t)) return false; // a clock reading is not a memory
   if (!/^[A-Z]/.test(t)) return false; // "the facts from the memory." is a fragment
   if (/\blike right when like\b|\bthe facts from\b/i.test(t)) return false;
@@ -73,6 +87,7 @@ export const durableFact = (f: Fact): boolean => {
   // That's the receipt I wanted…"). Arunva/Alba-style records pass — the quote
   // really does say "her name is X", spelled-out quotes pass too.
   if (f.kind === "person" && /\?\s*$/.test(t)) return false;
+  if (f.kind === "person" && !personSubject(t)) return false; // "Ensures the children…" is not a human
   if (/^the subject\b/i.test(t)) return false;
   if (/\bspeaker of\s*["“]/i.test(t)) return false;
   const came = t.match(/^(.+?)\s+came up when the owner said:\s*(.*)$/s);
@@ -80,7 +95,7 @@ export const durableFact = (f: Fact): boolean => {
     const name = came[1]!.trim();
     const quote = came[2]!;
     const first = name.split(/\s+/)[0]!.toLowerCase();
-    if (["enjoy", "right", "left", "yeah", "saved", "hello", "thanks", "the"].includes(first)) return false;
+    if (NO_PERSON_WORDS.has(first)) return false;
     const esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const stated = new RegExp(`\\b(?:her|his|their|our|jer)\\s+name(?:'s|\\s+is)\\s+${esc}\\b`, "i").test(quote);
     const spelled = quote.replace(/[^A-Za-z]/g, "").toLowerCase() === name.replace(/[^A-Za-z]/g, "").toLowerCase() && /^[\w.\s-]+$/.test(quote.trim());
@@ -95,25 +110,32 @@ function writeFacts(facts: Fact[]): void {
   renderFacts(facts);
 }
 
-/** Remove one chat's contributions from people/ and props/. What it added is
- *  withdrawn; what other facts still name stays. Rebuilt, never patched halfway. */
+/** Remove one chat's contributions from people/. What it added is withdrawn;
+ *  what other facts still name stays. Rebuilt, never patched halfway. Things
+ *  (props) are no longer tracked: they belong to people, not beside them. */
 function rebuildDerived(kept: Fact[], removed: Fact[]): void {
+  const touched = new Map<string, { slug: string; name: string }>();
   for (const f of removed) {
     if (f.kind === "person") {
-      const file = resolve(PEOPLE, `${personOf(f.text)}.md`);
-      if (existsSync(file)) {
-        const body = readFileSync(file, "utf8");
-        const lines = body.split("\n");
+      const s = personSubject(f.text);
+      if (s) touched.set(s.slug, s);
+      // Old profiles may predate the structured renderer: strip the exact line.
+      if (existsSync(PEOPLE)) {
         const line = `- ${clean(f.text)}`;
-        const filtered = lines.filter((l) => l.trimEnd() !== line);
-        if (filtered.length !== lines.length) writeFileSync(file, filtered.join("\n").replace(/\n+$/, "\n"), "utf8");
+        for (const name of readdirSync(PEOPLE).filter((n) => n.endsWith(".md"))) {
+          const file = resolve(PEOPLE, name);
+          const body = readFileSync(file, "utf8");
+          const lines = body.split("\n");
+          const filtered = lines.filter((l) => l.trimEnd() !== line);
+          if (filtered.length !== lines.length) writeFileSync(file, filtered.join("\n").replace(/\n+$/, "\n"), "utf8");
+        }
       }
     }
     if (f.kind === "object") {
-      const stillWanted = kept.some((k) => k.kind === "object" && slug(clean(k.text)) === slug(clean(f.text)));
-      if (!stillWanted) { try { rmSync(resolve(PROPS, `${slug(clean(f.text))}.md`), { force: true }); } catch { /* */ } }
+      try { rmSync(resolve(PROPS, `${slug(clean(f.text))}.md`), { force: true }); } catch { /* */ }
     }
   }
+  if (touched.size) rebuildPersonFiles(kept, touched);
 }
 
 /**
@@ -342,6 +364,7 @@ export function compactFacts(): number {
   rebuildDerived(kept, facts.filter((f) => !durableFact(f)));
   writeFileSync(resolve(MEMORY_DIR, "facts.jsonl"), kept.map((f) => JSON.stringify(f)).join("\n") + (kept.length ? "\n" : ""), "utf8");
   renderFacts(kept);
+  rebuildAllPersonFiles(kept);
   return facts.length - kept.length;
 }
 
@@ -430,7 +453,8 @@ export function appendFacts(incoming: Fact[]): number {
       // Local lookup (not via queries.ts: that module imports this one).
       owner ??= f.chatId ? (getDb().prepare("SELECT owner FROM chats WHERE id = ?").get(f.chatId) as { owner?: string } | undefined)?.owner ?? undefined : undefined;
     } catch { /* bookkeeping never breaks a turn */ }
-    const fact: Fact = { ...f, text, at: f.at ?? new Date().toISOString(), ...(owner ? { owner } : {}) };
+    const at = f.at ?? new Date().toISOString();
+    const fact: Fact = { ...f, text, at, lastVerified: f.lastVerified ?? at, ...(owner ? { owner } : {}) };
     // One subject, one age: a newer claim replaces older ones instead of
     // stacking a contradiction beside them ("Alva is 6" next to "Alva is 22").
     const claim = fact.kind === "person" ? ageClaim(text) : null;
@@ -446,8 +470,6 @@ export function appendFacts(incoming: Fact[]): number {
     }
     facts.push(fact);
     written.push(fact);
-    if (fact.kind === "person") writePersonFile(fact.text);
-    if (fact.kind === "object") writePropFile(fact.text);
   }
   if (written.length) {
     dir(MEMORY_DIR);
@@ -458,27 +480,93 @@ export function appendFacts(incoming: Fact[]): number {
       appendFileSync(resolve(MEMORY_DIR, "facts.jsonl"), written.map((f) => JSON.stringify(f)).join("\n") + "\n", "utf8");
       renderFacts(facts);
     }
+    const touched = new Map<string, { slug: string; name: string }>();
+    for (const f of written) {
+      if (f.kind !== "person") continue;
+      const s = personSubject(f.text);
+      if (s) touched.set(s.slug, s);
+    }
+    if (touched.size) rebuildPersonFiles(facts, touched);
   }
   return written.length;
 }
 
-/** The first name a fact is about: the owner for "the user/owner", else the
- *  capitalized name it carries ("Jade is jade.syret on Instagram."). */
-export function personOf(text: string): string {
-  if (/\b(?:the\s+)?(?:user|owner)\b/i.test(text)) return "owner";
-  const name = text.match(/\b([A-Z][a-z]{2,})\b/)?.[1];
-  return name ? slug(name) : "owner";
+/** Words that open a sentence but never name a human. The old extractor
+ *  turned "Ensures the children learn something on the computer" into a
+ *  person called Ensures; the shape check below stops that class of bug. */
+const NO_PERSON_WORDS = new Set([
+  "the", "this", "that", "these", "those", "you", "your", "my", "we", "our", "they", "their",
+  "he", "she", "it", "its", "i", "yes", "no", "okay", "ok", "fast", "ensures", "ensure", "has",
+  "have", "cooks", "cook", "tests", "test", "picks", "pick", "reduced", "reduce", "changed",
+  "change", "enjoy", "right", "left", "saved", "hello", "thanks", "human", "person", "user",
+  "owner", "ai", "artificial", "system", "speaker", "reaction", "professional",
+]);
+
+/** The human a fact is about, or null when the sentence is not about a
+ *  person at all. Owner self-facts map to "owner"; a named human needs a
+ *  proper name followed by a person-claim verb ("Gigi is…", "Jade's handle…",
+ *  "Alice likes…"). */
+export function personSubject(text: string): { slug: string; name: string } | null {
+  const t = clean(text);
+  if (/^\s*(?:the\s+)?(?:user|owner)\b/i.test(t)) return { slug: "owner", name: "Owner" };
+  if (/^\s*I\b/.test(t)) return { slug: "owner", name: "Owner" };
+  const selfNamed = t.match(/^My\s+name\s+is\s+([A-Z][\p{L}'’-]*)/u)?.[1];
+  if (selfNamed && !NO_PERSON_WORDS.has(selfNamed.toLowerCase())) {
+    return { slug: slug(selfNamed), name: selfNamed };
+  }
+  const m = t.match(/^([A-Z][\p{L}-]*(?:\s+[A-Z][\p{L}-]*)?)(.*)$/u);
+  if (!m) return null;
+  const name = m[1]!.trim();
+  const rest = m[2]!;
+  if (NO_PERSON_WORDS.has(name.split(/\s+/)[0]!.toLowerCase())) return null;
+  const claim =
+    /^(?:['’]s\b|\s+(?:is|was|were|has|had|likes?|loves?|prefers?|wants?|works?|lives?|came up|was introduced|told|said|knows?|plays?|studies|teaches?|made|wrote|went|grew|became|seems?|feels?|thinks?|believes?|remembers?|mentioned|described|addresses|uses?|keeps?|needs?|helps?|takes?|gives?|makes?|writes?|reads?|watches?|listens?|enjoys?|hates?|misses?|will|can|does|did|speaks?|owns?|turned|turns?|met|married|divorced|dating|expects?|graduated|retired|cares?)\b)/i;
+  if (!claim.test(rest)) return null;
+  return { slug: slug(name), name };
 }
 
-function writePersonFile(text: string): void {
+/** Legacy name helper: the subject slug, or "owner" when unreadable. */
+export function personOf(text: string): string {
+  return personSubject(text)?.slug ?? "owner";
+}
+
+/** Render one person's file from their active and expired facts. The file is
+ *  a living dossier: current claims first, dated history below. */
+function rebuildPersonFiles(facts: readonly Fact[], touched: Map<string, { slug: string; name: string }>): void {
   dir(PEOPLE);
-  const who = personOf(text);
-  const file = resolve(PEOPLE, `${who}.md`);
-  const head = existsSync(file)
-    ? readFileSync(file, "utf8").trimEnd()
-    : who === "owner" ? "# Owner\n\nThe human who owns this computer.\n" : `# ${who.charAt(0).toUpperCase()}${who.slice(1)}\n\nA human the owner introduced.\n`;
-  if (head.includes(text)) return;
-  writeFileSync(file, `${head}\n- ${text}\n`, "utf8");
+  for (const { slug: who, name } of touched.values()) {
+    const file = resolve(PEOPLE, `${who}.md`);
+    const mine = facts.filter((f) => f.kind === "person" && personSubject(f.text)?.slug === who);
+    if (!mine.length) {
+      if (who !== "owner") { try { rmSync(file, { force: true }); } catch { /* */ } }
+      continue;
+    }
+    const display = who === "owner" ? "Owner" : name || who;
+    const current = mine.filter((f) => activeFact(f)).sort((a, b) => (b.at ?? "").localeCompare(a.at ?? ""));
+    const past = mine.filter((f) => !activeFact(f)).sort((a, b) => (b.validTo ?? "").localeCompare(a.validTo ?? ""));
+    const line = (f: Fact, historical: boolean) => {
+      const from = f.at ? stamp(f.at).slice(0, 10) : "unknown";
+      const to = historical && f.validTo ? ` → ${stamp(f.validTo).slice(0, 10)}` : "";
+      const verified = f.lastVerified && f.lastVerified !== f.at ? ` · verified ${stamp(f.lastVerified).slice(0, 10)}` : "";
+      return `- ${clean(f.text)}  \`${from}${to}${verified}\``;
+    };
+    const out = [`# ${display}`, "", "Living dossier — current claims first, dated history below.", "", "## Current"];
+    if (current.length) out.push(...current.map((f) => line(f, false)));
+    else out.push("_No current claims._");
+    if (past.length) out.push("", "## Earlier", ...past.map((f) => line(f, true)));
+    writeFileSync(file, out.join("\n") + "\n", "utf8");
+  }
+}
+
+/** Rebuild every profile that has facts after a compaction pass. */
+function rebuildAllPersonFiles(facts: readonly Fact[]): void {
+  const touched = new Map<string, { slug: string; name: string }>();
+  for (const f of facts) {
+    if (f.kind !== "person") continue;
+    const s = personSubject(f.text);
+    if (s) touched.set(s.slug, s);
+  }
+  if (touched.size) rebuildPersonFiles(facts, touched);
 }
 
 /** A human the owner named, with the handle the owner gave. A real
@@ -513,13 +601,6 @@ export function findPerson(query: string): string | null {
     if (f.toLowerCase().includes(q) || body.toLowerCase().includes(q)) return body;
   }
   return null;
-}
-
-/** An object the owner introduced stays attached to them, like a prop in a scene. */
-function writePropFile(text: string): void {
-  dir(PROPS);
-  const file = resolve(PROPS, `${slug(text)}.md`);
-  if (!existsSync(file)) writeFileSync(file, `# ${text}\n\nIntroduced by the owner. Tracked with them.\n`, "utf8");
 }
 
 /** A face memory is only a memory once it has actually been written. */
